@@ -2,6 +2,8 @@
 
 Typora 风格的所见即所得 Markdown 编辑器，基于 [Tauri 2](https://v2.tauri.app/) + Vue 3 + TipTap 构建。原生桌面应用，体积小、启动快，支持离线使用。
 
+项目主页：**https://dby321.github.io/openTypora/**
+
 ## 功能
 
 - 所见即所得 Markdown 即时渲染编辑，支持 `#` 标题、`**粗体**`、`- 列表`、`> 引用` 等快捷语法
@@ -52,6 +54,7 @@ pnpm tauri build
 
 - `src/`：Vue 3 前端（组件、composables、Pinia store）
 - `src-tauri/`：Rust 后端与文件读写命令
+- `docs/`：项目展示网站（GitHub Pages）
 - `.github/workflows/release.yml`：跨平台发布工作流
 
 ## License
