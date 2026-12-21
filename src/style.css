@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #ffffff;
+  --foreground: #18181b;
+  --panel: #fafafa;
+  --border: #e4e4e7;
+  --muted: #71717a;
+  --primary: #2563eb;
+}
+
+.dark {
+  --background: #0b0b0e;
+  --foreground: #e4e4e7;
+  --panel: #161619;
+  --border: #2a2a2f;
+  --muted: #a1a1aa;
+  --primary: #60a5fa;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-panel: var(--panel);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC",
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- WYSIWYG editor typography ---------- */
+.tiptap-prose {
+  min-height: 100%;
+  outline: none;
+  color: var(--foreground);
+  font-size: 16px;
+  line-height: 1.75;
+  word-break: break-word;
+}
+
+.tiptap-prose > * + * {
+  margin-top: 0.75em;
+}
+
+.tiptap-prose h1,
+.tiptap-prose h2,
+.tiptap-prose h3,
+.tiptap-prose h4 {
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 1.4em;
+  margin-bottom: 0.2em;
+}
+.tiptap-prose h1 {
+  font-size: 2em;
+}
+.tiptap-prose h2 {
+  font-size: 1.5em;
+}
+.tiptap-prose h3 {
+  font-size: 1.25em;
+}
+.tiptap-prose h4 {
+  font-size: 1.1em;
+}
+
+.tiptap-prose ul,
+.tiptap-prose ol {
+  padding-left: 1.5em;
+}
+.tiptap-prose ul {
+  list-style: disc;
+}
+.tiptap-prose ol {
+  list-style: decimal;
+}
+.tiptap-prose li > p {
+  margin: 0;
+}
+.tiptap-prose li + li {
+  margin-top: 0.25em;
+}
+
+.tiptap-prose blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 1em;
+  color: var(--muted);
+}
+
+.tiptap-prose code {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 0.875em;
+}
+
+.tiptap-prose pre {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1em;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+.tiptap-prose pre code {
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.tiptap-prose a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.tiptap-prose hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.5em 0;
+}
+
+.tiptap-prose table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.tiptap-prose th,
+.tiptap-prose td {
+  border: 1px solid var(--border);
+  padding: 0.4em 0.6em;
+  text-align: left;
+}
+.tiptap-prose th {
+  background: var(--panel);
+  font-weight: 600;
+}
+
+.tiptap-prose img {
+  max-width: 100%;
+  border-radius: 6px;
+}
+
+/* Placeholder */
+.tiptap-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
