@@ -1,10 +1,60 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useEditorStore } from '../stores/editor'
 import { openPath } from '../composables/useFiles'
+import { editorRef } from '../composables/useEditor'
+
+interface OutlineItem {
+  pos: number
+  level: number
+  text: string
+}
 
 const store = useEditorStore()
 const collapsed = ref(false)
+const panel = ref<'outline' | 'recent'>('outline')
+const outline = ref<OutlineItem[]>([])
+let refreshBound: (() => void) | null = null
+
+function fileName(path: string): string {
+  return path.split(/[\\/]/).pop() || path
+}
+
+function refreshOutline() {
+  const editor = editorRef.value
+  if (!editor) {
+    outline.value = []
+    return
+  }
+  const items: OutlineItem[] = []
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === 'heading') {
+      const text = node.textContent.trim()
+      if (text) items.push({ pos, level: Number(node.attrs.level) || 1, text })
+    }
+  })
+  outline.value = items
+}
+
+function jumpTo(item: OutlineItem) {
+  const editor = editorRef.value
+  if (!editor) return
+  const dom = editor.view.nodeDOM(item.pos) as HTMLElement | null
+  if (dom && typeof dom.scrollIntoView === 'function') {
+    dom.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  editor.chain().focus().setTextSelection(item.pos + 1).run()
+}
+
+onMounted(() => {
+  refreshOutline()
+  refreshBound = () => refreshOutline()
+  editorRef.value?.on('transaction', refreshBound)
+})
+
+onUnmounted(() => {
+  if (refreshBound) editorRef.value?.off('transaction', refreshBound)
+})
 </script>
 
 <template>
@@ -25,23 +75,86 @@ const collapsed = ref(false)
     </div>
 
     <template v-if="!collapsed">
-      <div class="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted">最近文件</div>
-      <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <div class="flex gap-1 px-2 pt-2">
         <button
-          v-for="path in store.recentPaths"
-          :key="path"
           type="button"
-          class="block w-full truncate rounded px-2 py-1.5 text-left text-xs text-muted hover:bg-background hover:text-foreground"
-          :title="path"
-          @click="openPath(path)"
+          class="sidebar-tab"
+          :class="panel === 'outline' ? 'sidebar-tab-active' : ''"
+          @click="panel = 'outline'"
         >
-          {{ path.split(/[\\/]/).pop() || path }}
+          大纲
         </button>
-        <p v-if="store.recentPaths.length === 0" class="px-2 py-1.5 text-xs text-muted">
-          还没有最近文件
-        </p>
+        <button
+          type="button"
+          class="sidebar-tab"
+          :class="panel === 'recent' ? 'sidebar-tab-active' : ''"
+          @click="panel = 'recent'"
+        >
+          最近文件
+        </button>
+      </div>
+
+      <div v-if="panel === 'outline'" class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+        <button
+          v-for="item in outline"
+          :key="item.pos"
+          type="button"
+          class="block w-full truncate rounded px-2 py-1 text-left text-xs text-muted hover:bg-background hover:text-foreground"
+          :style="{ paddingLeft: `${0.5 + (item.level - 1) * 0.75}rem` }"
+          :title="item.text"
+          @click="jumpTo(item)"
+        >
+          {{ item.text }}
+        </button>
+        <p v-if="outline.length === 0" class="px-2 py-1.5 text-xs text-muted">当前文档没有标题</p>
+      </div>
+
+      <div v-else class="flex min-h-0 flex-1 flex-col">
+        <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+          <button
+            v-for="path in store.recentPaths"
+            :key="path"
+            type="button"
+            class="block w-full truncate rounded px-2 py-1.5 text-left text-xs text-muted hover:bg-background hover:text-foreground"
+            :title="path"
+            @click="openPath(path)"
+          >
+            {{ fileName(path) }}
+          </button>
+          <p v-if="store.recentPaths.length === 0" class="px-2 py-1.5 text-xs text-muted">
+            还没有最近文件
+          </p>
+        </div>
+        <div v-if="store.recentPaths.length > 0" class="border-t border-border px-3 py-1.5">
+          <button
+            type="button"
+            class="text-[11px] text-muted hover:text-foreground"
+            @click="store.clearRecent()"
+          >
+            清空最近记录
+          </button>
+        </div>
       </div>
       <div class="border-t border-border px-3 py-2 text-[11px] text-muted">openTypora · 0.1.0</div>
     </template>
   </aside>
 </template>
+
+<style scoped>
+.sidebar-tab {
+  flex: 1;
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.6875rem;
+  color: var(--muted);
+  transition: background-color 0.15s, color 0.15s;
+}
+.sidebar-tab:hover {
+  background: var(--background);
+  color: var(--foreground);
+}
+.sidebar-tab-active {
+  background: var(--background);
+  color: var(--primary);
+}
+</style>

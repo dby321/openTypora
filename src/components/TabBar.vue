@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useEditorStore } from '../stores/editor'
-import { newFile } from '../composables/useFiles'
+import { closeTab, newFile } from '../composables/useFiles'
 
 const store = useEditorStore()
 </script>
@@ -29,7 +29,7 @@ const store = useEditorStore()
         <span
           class="hidden shrink-0 rounded px-1 text-muted hover:bg-border hover:text-foreground group-hover:inline"
           title="关闭"
-          @click.stop="store.closeTab(tab.id)"
+          @click.stop="closeTab(tab.id)"
           >×</span
         >
       </button>

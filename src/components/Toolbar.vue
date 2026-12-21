@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { editorRef } from '../composables/useEditor'
-import { openFile, saveFile } from '../composables/useFiles'
+import { openFile, saveFile, saveFileAs } from '../composables/useFiles'
 import { isDark, toggleTheme } from '../composables/useTheme'
 
 const tick = ref(0)
@@ -48,6 +48,7 @@ function setLink() {
   <div class="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-background px-3">
     <button class="tool-btn" title="打开 (Ctrl+O)" @click="openFile">打开</button>
     <button class="tool-btn" title="保存 (Ctrl+S)" @click="saveFile">保存</button>
+    <button class="tool-btn" title="另存为 (Ctrl+Shift+S)" @click="saveFileAs">另存为</button>
 
     <span class="mx-1 h-4 w-px bg-border"></span>
 

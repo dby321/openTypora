@@ -9,10 +9,35 @@ export interface Tab {
   dirty: boolean
 }
 
+const RECENT_KEY = 'opentypora-recent-paths'
+const MAX_RECENT = 10
+
+function readRecent(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY)
+    if (!raw) return []
+    const list: unknown = JSON.parse(raw)
+    return Array.isArray(list)
+      ? list.filter((p): p is string => typeof p === 'string').slice(0, MAX_RECENT)
+      : []
+  } catch {
+    return []
+  }
+}
+
+function writeRecent(paths: string[]) {
+  try {
+    if (paths.length === 0) localStorage.removeItem(RECENT_KEY)
+    else localStorage.setItem(RECENT_KEY, JSON.stringify(paths))
+  } catch {
+    // localStorage 不可用时忽略持久化失败
+  }
+}
+
 export const useEditorStore = defineStore('editor', () => {
   const tabs = ref<Tab[]>([])
   const activeId = ref<string | null>(null)
-  const recentPaths = ref<string[]>([])
+  const recentPaths = ref<string[]>(readRecent())
 
   const activeTab = computed(() => tabs.value.find((t) => t.id === activeId.value) ?? null)
 
@@ -74,7 +99,13 @@ export const useEditorStore = defineStore('editor', () => {
 
   function addRecent(path: string) {
     const list = recentPaths.value.filter((p) => p !== path)
-    recentPaths.value = [path, ...list].slice(0, 10)
+    recentPaths.value = [path, ...list].slice(0, MAX_RECENT)
+    writeRecent(recentPaths.value)
+  }
+
+  function clearRecent() {
+    recentPaths.value = []
+    writeRecent([])
   }
 
   return {
@@ -90,5 +121,6 @@ export const useEditorStore = defineStore('editor', () => {
     setDirty,
     setPath,
     addRecent,
+    clearRecent,
   }
 })

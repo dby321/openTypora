@@ -1,10 +1,11 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { open, save } from '@tauri-apps/plugin-dialog'
-import { useEditorStore } from '../stores/editor'
+import { confirm, open, save } from '@tauri-apps/plugin-dialog'
+import { useEditorStore, type Tab } from '../stores/editor'
 import { getMarkdown, loadMarkdown } from './useEditor'
 
 const MD_FILTERS = [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }]
+const APP_NAME = 'openTypora'
 
 function baseName(path: string): string {
   return path.split(/[\\/]/).pop() || path
@@ -13,7 +14,7 @@ function baseName(path: string): string {
 function setTitle(title: string) {
   if (!isTauri()) return
   getCurrentWindow()
-    .setTitle(`${title} - openTypora`)
+    .setTitle(`${title} - ${APP_NAME}`)
     .catch(() => {})
 }
 
@@ -49,14 +50,37 @@ export function newFile() {
   setTitle(tab.title)
 }
 
-export async function saveFile() {
+export async function confirmDiscard(tab: Tab): Promise<boolean> {
+  if (!tab.dirty) return true
+  const message = `“${tab.title}”有未保存的修改，确定放弃吗？`
+  if (isTauri()) {
+    return confirm(message, {
+      title: APP_NAME,
+      kind: 'warning',
+      okLabel: '放弃修改',
+      cancelLabel: '取消',
+    })
+  }
+  return window.confirm(message)
+}
+
+export async function closeTab(id: string) {
+  const store = useEditorStore()
+  const tab = store.tabs.find((t) => t.id === id)
+  if (!tab) return
+  if (!(await confirmDiscard(tab))) return
+  store.closeTab(id)
+  setTitle(store.activeTab?.title ?? '未命名.md')
+}
+
+async function doSave(saveAs: boolean) {
   const store = useEditorStore()
   const tab = store.activeTab
   if (!tab || !isTauri()) return
 
-  let path = tab.path
+  let path = saveAs ? null : tab.path
   if (!path) {
-    const chosen = await save({ filters: MD_FILTERS, defaultPath: tab.title })
+    const chosen = await save({ filters: MD_FILTERS, defaultPath: tab.path ?? tab.title })
     if (typeof chosen !== 'string') return
     path = chosen
   }
@@ -67,4 +91,12 @@ export async function saveFile() {
   store.setDirty(tab.id, false)
   store.addRecent(path)
   setTitle(baseName(path))
+}
+
+export function saveFile() {
+  return doSave(false)
+}
+
+export function saveFileAs() {
+  return doSave(true)
 }
