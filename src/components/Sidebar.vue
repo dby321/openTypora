@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useEditorStore } from '../stores/editor'
 import { openPath } from '../composables/useFiles'
-import { editorRef } from '../composables/useEditor'
+import { editorRef, sourceMode, sourceText } from '../composables/useEditor'
 
 interface OutlineItem {
+  key: string
   pos: number
   level: number
   text: string
+  offset: number
+  line: number
 }
 
 const store = useEditorStore()
@@ -21,6 +24,31 @@ function fileName(path: string): string {
 }
 
 function refreshOutline() {
+  if (sourceMode.value) {
+    const items: OutlineItem[] = []
+    const lines = sourceText.value.split('\n')
+    let offset = 0
+    let inFence = false
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]
+      if (/^\s*(\x60\x60\x60|~~~)/.test(line)) inFence = !inFence
+      const match = inFence ? null : /^(#{1,6})\s+(.*\S)\s*$/.exec(line)
+      if (match) {
+        items.push({
+          key: 's-' + offset,
+          pos: -1,
+          level: match[1].length,
+          text: match[2].trim(),
+          offset,
+          line: i,
+        })
+      }
+      offset += line.length + 1
+    }
+    outline.value = items
+    return
+  }
+
   const editor = editorRef.value
   if (!editor) {
     outline.value = []
@@ -30,13 +58,30 @@ function refreshOutline() {
   editor.state.doc.descendants((node, pos) => {
     if (node.type.name === 'heading') {
       const text = node.textContent.trim()
-      if (text) items.push({ pos, level: Number(node.attrs.level) || 1, text })
+      if (text) {
+        items.push({
+          key: 'e-' + pos,
+          pos,
+          level: Number(node.attrs.level) || 1,
+          text,
+          offset: 0,
+          line: 0,
+        })
+      }
     }
   })
   outline.value = items
 }
 
 function jumpTo(item: OutlineItem) {
+  if (sourceMode.value) {
+    const textarea = document.getElementById('source-editor') as HTMLTextAreaElement | null
+    if (!textarea) return
+    textarea.focus()
+    textarea.setSelectionRange(item.offset, item.offset)
+    textarea.scrollTop = Math.max(0, item.line * 24 - 60)
+    return
+  }
   const editor = editorRef.value
   if (!editor) return
   const dom = editor.view.nodeDOM(item.pos) as HTMLElement | null
@@ -55,6 +100,8 @@ onMounted(() => {
 onUnmounted(() => {
   if (refreshBound) editorRef.value?.off('transaction', refreshBound)
 })
+
+watch([sourceMode, sourceText], () => refreshOutline())
 </script>
 
 <template>
@@ -97,7 +144,7 @@ onUnmounted(() => {
       <div v-if="panel === 'outline'" class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
         <button
           v-for="item in outline"
-          :key="item.pos"
+          :key="item.key"
           type="button"
           class="block w-full truncate rounded px-2 py-1 text-left text-xs text-muted hover:bg-background hover:text-foreground"
           :style="{ paddingLeft: `${0.5 + (item.level - 1) * 0.75}rem` }"
@@ -135,7 +182,7 @@ onUnmounted(() => {
           </button>
         </div>
       </div>
-      <div class="border-t border-border px-3 py-2 text-[11px] text-muted">openTypora · 0.1.0</div>
+      <div class="border-t border-border px-3 py-2 text-[11px] text-muted">openTypora · 0.1.1</div>
     </template>
   </aside>
 </template>

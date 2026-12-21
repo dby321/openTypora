@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useEditorStore } from '../stores/editor'
-import { editorRef } from '../composables/useEditor'
+import { editorRef, sourceMode, sourceText } from '../composables/useEditor'
 
 const store = useEditorStore()
 const tick = ref(0)
@@ -18,10 +18,15 @@ onUnmounted(() => {
 })
 
 const characters = computed(() => {
+  if (sourceMode.value) return sourceText.value.length
   void tick.value
   return editorRef.value?.storage.characterCount?.characters() ?? 0
 })
 const words = computed(() => {
+  if (sourceMode.value) {
+    const text = sourceText.value.trim()
+    return text ? text.split(/\s+/).length : 0
+  }
   void tick.value
   return editorRef.value?.storage.characterCount?.words() ?? 0
 })
@@ -35,6 +40,7 @@ const tab = computed(() => store.activeTab)
     <div class="flex min-w-0 items-center gap-3">
       <span :class="tab?.dirty ? 'text-primary' : ''">{{ tab?.dirty ? '未保存' : '已保存' }}</span>
       <span v-if="tab?.path" class="truncate" :title="tab.path">{{ tab.path }}</span>
+      <span v-if="sourceMode" class="shrink-0 text-[11px]">源码模式</span>
     </div>
     <div class="flex shrink-0 items-center gap-3">
       <span>{{ words }} 词</span>

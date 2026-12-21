@@ -5,7 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { confirm } from '@tauri-apps/plugin-dialog'
 import { useEditorStore } from './stores/editor'
-import { initEditor } from './composables/useEditor'
+import { initEditor, toggleSourceMode } from './composables/useEditor'
 import { initTheme } from './composables/useTheme'
 import { closeTab, newFile, openFile, saveFile, saveFileAs } from './composables/useFiles'
 import TabBar from './components/TabBar.vue'
@@ -38,6 +38,10 @@ function onKeydown(event: KeyboardEvent) {
     case 'w':
       event.preventDefault()
       if (store.activeTab) closeTab(store.activeTab.id)
+      break
+    case '/':
+      event.preventDefault()
+      toggleSourceMode()
       break
   }
 }

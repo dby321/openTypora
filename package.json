@@ -1,7 +1,7 @@
 {
   "name": "opentypora",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "A Typora-style WYSIWYG Markdown editor built with Tauri 2 and Vue 3",
   "scripts": {
