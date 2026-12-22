@@ -19,7 +19,8 @@ import {
 } from './composables/useFiles'
 import { bindSearch, openFind } from './composables/useSearch'
 import { openPalette } from './composables/useCommands'
-import { initWorkspace } from './composables/useWorkspace'
+import { initWorkspace, sidebarMobileOpen } from './composables/useWorkspace'
+import { isMobile } from './composables/useResponsive'
 import {
   clearDrafts,
   flushDraftsOnUnload,
@@ -74,7 +75,15 @@ watch(() => [settings.sync.autoSync, settings.sync.syncInterval], restartAutoSyn
   immediate: true,
 })
 
+watch(isMobile, (mobile) => {
+  if (!mobile) sidebarMobileOpen.value = false
+})
+
 function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && sidebarMobileOpen.value) {
+    sidebarMobileOpen.value = false
+    return
+  }
   if (!(event.ctrlKey || event.metaKey)) return
   switch (event.key.toLowerCase()) {
     case 's':
@@ -190,7 +199,13 @@ onUnmounted(() => {
   >
     <TabBar />
     <Toolbar />
-    <div class="app-main flex min-h-0 flex-1">
+    <div class="app-main relative flex min-h-0 flex-1">
+      <div
+        v-if="isMobile && sidebarMobileOpen"
+        data-print="hide"
+        class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
+        @click="sidebarMobileOpen = false"
+      ></div>
       <Sidebar />
       <EditorPane />
     </div>

@@ -20,6 +20,15 @@ function systemDark(): boolean {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const cleaned = hex.replace('#', '')
+  if (!/^[0-9a-fA-F]{6}$/.test(cleaned)) return `rgba(79, 70, 229, ${alpha})`
+  const r = parseInt(cleaned.slice(0, 2), 16)
+  const g = parseInt(cleaned.slice(2, 4), 16)
+  const b = parseInt(cleaned.slice(4, 6), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
 function apply() {
   const dark =
     settings.themeMode === 'dark' || (settings.themeMode === 'system' && systemDark())
@@ -35,6 +44,12 @@ function apply() {
   root.style.setProperty('--muted', palette.muted)
   root.style.setProperty('--primary', palette.primary)
   root.style.setProperty('--selection', palette.selection)
+  root.style.setProperty('--primary-soft', hexToRgba(palette.primary, 0.14))
+  root.style.setProperty('--primary-softer', hexToRgba(palette.primary, 0.075))
+  root.style.setProperty('--primary-ring', hexToRgba(palette.primary, 0.28))
+  root.style.setProperty('--shadow-color', dark ? 'rgba(0, 0, 0, 0.55)' : 'rgba(15, 23, 42, 0.16)')
+  root.style.setProperty('--scrollbar-thumb', dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.18)')
+  root.style.setProperty('--overlay', dark ? 'rgba(2, 2, 8, 0.62)' : 'rgba(17, 20, 32, 0.34)')
   root.style.setProperty('--editor-font-size', `${settings.fontSize}px`)
   root.style.setProperty('--editor-max-width', WIDTH_MAP[settings.editorWidth] ?? WIDTH_MAP.medium)
   root.classList.toggle('focus-mode', settings.focusMode)

@@ -24,6 +24,7 @@ Typora 风格的所见即所得 Markdown 编辑器，基于 [Tauri 2](https://v2
 - 专注模式：突出当前段落、弱化其他内容
 - 打字机模式：输入时保持光标在可视区域中央
 - 浅色 / 深色原生窗口主题同步
+- 响应式布局：窄窗口与移动端自适应，侧边栏变为抽屉导航、工具栏可横向滑动、设置面板全屏显示、查找条自动贴边
 
 ### 文档与图片
 
@@ -45,7 +46,7 @@ Typora 风格的所见即所得 Markdown 编辑器，基于 [Tauri 2](https://v2
 
 - 启动时或手动检查 GitHub Releases 更新（每天最多自动检查一次），展示版本、更新说明与安装包列表，可一键打开下载页
 - 快捷键：`Ctrl+O` 打开、`Ctrl+S` 保存、`Ctrl+Shift+S` 另存为、`Ctrl+N` 新建、`Ctrl+W` 关闭标签页、`Ctrl+F` 查找、`Ctrl+H` 替换、`Ctrl+P` 快速打开、`Ctrl+Shift+P` 命令面板、`Ctrl+,` 设置
-- 跨平台：Windows、macOS（Intel & Apple Silicon）、Linux
+- 跨平台：Windows、macOS（Intel & Apple Silicon）、Linux；窗口可缩放至 360px 宽的紧凑布局
 - MIT 开源
 
 ## 下载

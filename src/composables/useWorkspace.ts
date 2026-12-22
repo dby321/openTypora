@@ -22,6 +22,7 @@ function readRoot(): string {
 
 export const sidebarPanel = ref<'outline' | 'recent' | 'files'>('outline')
 export const sidebarCollapsed = ref(false)
+export const sidebarMobileOpen = ref(false)
 export const workspaceRoot = ref(readRoot())
 export const workspaceTree = ref<WorkspaceNode[]>([])
 export const workspaceExpanded = ref<Set<string>>(new Set())

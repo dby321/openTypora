@@ -35,15 +35,17 @@ import {
 import { openExternalUrl } from '../composables/useBrowser'
 import { showToast } from '../composables/useToast'
 import { APP_VERSION, GITHUB_URL, PROJECT_URL } from '../constants'
+import AppIcon from './AppIcon.vue'
+import ToggleSwitch from './ToggleSwitch.vue'
 
 const ISSUES_URL = GITHUB_URL + '/issues'
 
-const tabs: { id: SettingsTab; label: string }[] = [
-  { id: 'appearance', label: '外观与主题' },
-  { id: 'editor', label: '编辑器' },
-  { id: 'pdf', label: '导出 PDF' },
-  { id: 'sync', label: '云同步' },
-  { id: 'about', label: '更新与关于' },
+const tabs: { id: SettingsTab; label: string; icon: string }[] = [
+  { id: 'appearance', label: '外观与主题', icon: 'palette' },
+  { id: 'editor', label: '编辑器', icon: 'type' },
+  { id: 'pdf', label: '导出 PDF', icon: 'layout' },
+  { id: 'sync', label: '云同步', icon: 'cloud' },
+  { id: 'about', label: '更新与关于', icon: 'sparkles' },
 ]
 
 const pdfPageSizes: { value: PdfPageSize; label: string }[] = [
@@ -174,37 +176,50 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 <template>
   <div v-if="settingsOpen" data-print="hide" class="modal-overlay" @click.self="closeSettings">
-    <div class="modal-panel max-w-3xl">
-      <div class="flex items-center justify-between border-b border-border px-5 py-3">
-        <h2 class="text-sm font-semibold">设置</h2>
+    <div class="modal-panel max-w-4xl">
+      <div class="flex items-center justify-between border-b border-border px-5 py-3.5">
+        <div class="flex items-center gap-2.5">
+          <span
+            class="flex size-8 items-center justify-center rounded-lg"
+            style="background: var(--primary-soft); color: var(--primary)"
+          >
+            <AppIcon name="settings" :size="16" />
+          </span>
+          <h2 class="text-sm font-semibold">设置</h2>
+        </div>
         <button
           type="button"
-          class="rounded px-1.5 text-muted transition-colors hover:bg-panel hover:text-foreground"
+          class="flex size-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-panel hover:text-foreground"
           title="关闭 (Esc)"
           @click="closeSettings"
         >
-          ×
+          <AppIcon name="x" :size="15" />
         </button>
       </div>
-      <div class="flex" style="min-height: 440px">
-        <nav class="flex w-36 shrink-0 flex-col gap-1 border-r border-border p-3">
+      <div class="flex flex-col md:min-h-[480px] md:flex-row">
+        <nav class="flex w-full shrink-0 gap-1 overflow-x-auto border-b border-border bg-panel/40 p-2 md:w-52 md:flex-col md:overflow-visible md:border-b-0 md:border-r md:p-3">
           <button
             v-for="tab in tabs"
             :key="tab.id"
             type="button"
-            class="rounded-md px-2.5 py-1.5 text-left text-xs transition-colors"
+            class="nav-item flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors md:w-full"
             :class="
               settingsTab === tab.id
-                ? 'bg-panel font-medium text-foreground'
-                : 'text-muted hover:bg-panel/60 hover:text-foreground'
+                ? 'nav-item-active'
+                : 'text-muted hover:bg-panel hover:text-foreground'
             "
             @click="settingsTab = tab.id"
           >
-            {{ tab.label }}
+            <AppIcon :name="tab.icon" :size="15" />
+            <span>{{ tab.label }}</span>
           </button>
+          <div class="mt-auto hidden items-center gap-1.5 px-2.5 pt-4 text-[11px] text-muted md:flex">
+            <span class="size-1.5 rounded-full" style="background: var(--primary)"></span>
+            openTypora · v{{ APP_VERSION }}
+          </div>
         </nav>
 
-        <div class="min-w-0 flex-1 overflow-y-auto p-5" style="max-height: 72vh">
+        <div class="settings-content min-w-0 flex-1 overflow-y-auto p-4 sm:p-5 md:p-6">
           <!-- 外观与主题 -->
           <section v-if="settingsTab === 'appearance'" class="flex flex-col gap-5">
             <div>
@@ -225,7 +240,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
             <div>
               <span class="field-label">主题配色</span>
-              <div class="mt-2 grid grid-cols-3 gap-2.5">
+              <div class="mt-2 grid grid-cols-2 gap-2.5 lg:grid-cols-3">
                 <button
                   v-for="theme in THEMES"
                   :key="theme.id"
@@ -235,30 +250,40 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                   @click="settings.themeId = theme.id"
                 >
                   <div
-                    class="flex h-12 items-center gap-2 rounded-md border p-2"
+                    class="relative flex h-16 items-center gap-2 overflow-hidden rounded-lg border p-2.5"
                     :style="{
                       background: paletteFor(theme).background,
                       borderColor: paletteFor(theme).border,
                     }"
                   >
-                    <div class="flex flex-1 flex-col gap-1">
+                    <div
+                      class="flex h-full w-4 flex-col gap-1 rounded-sm p-1"
+                      :style="{ background: paletteFor(theme).panel }"
+                    >
+                      <div class="h-1 w-full rounded-sm" :style="{ background: paletteFor(theme).primary, opacity: 0.85 }"></div>
+                      <div class="h-1 w-full rounded-sm" :style="{ background: paletteFor(theme).muted, opacity: 0.4 }"></div>
+                    </div>
+                    <div class="flex flex-1 flex-col gap-1.5">
                       <div
-                        class="h-1.5 w-10 rounded-sm"
+                        class="h-2 w-12 rounded-sm"
                         :style="{ background: paletteFor(theme).primary }"
                       ></div>
                       <div
-                        class="h-1 w-14 rounded-sm"
-                        :style="{ background: paletteFor(theme).foreground, opacity: 0.75 }"
+                        class="h-1.5 w-16 rounded-sm"
+                        :style="{ background: paletteFor(theme).foreground, opacity: 0.8 }"
                       ></div>
                       <div
-                        class="h-1 w-9 rounded-sm"
+                        class="h-1 w-11 rounded-sm"
                         :style="{ background: paletteFor(theme).muted, opacity: 0.55 }"
                       ></div>
                     </div>
-                    <div
-                      class="h-full w-5 rounded-sm"
-                      :style="{ background: paletteFor(theme).panel }"
-                    ></div>
+                    <span
+                      v-if="settings.themeId === theme.id"
+                      class="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full text-white shadow-sm"
+                      style="background: var(--primary)"
+                    >
+                      <AppIcon name="check-circle" :size="12" />
+                    </span>
                   </div>
                   <div class="mt-1.5 text-left">
                     <div class="text-xs font-medium">
@@ -271,7 +296,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                         使用中
                       </span>
                     </div>
-                    <div class="truncate text-[11px] text-muted">{{ theme.description }}</div>
+                    <div class="text-[11px] leading-snug text-muted">{{ theme.description }}</div>
                   </div>
                 </button>
               </div>
@@ -313,14 +338,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                   <span class="block text-sm">专注模式</span>
                   <span class="block text-xs text-muted">突出显示当前编辑的段落，弱化其他内容</span>
                 </span>
-                <input v-model="settings.focusMode" type="checkbox" class="toggle-check" />
+                <ToggleSwitch v-model="settings.focusMode" />
               </label>
               <label class="toggle-row">
                 <span>
                   <span class="block text-sm">打字机模式</span>
                   <span class="block text-xs text-muted">输入时自动滚动，让光标停留在可视区域中央</span>
                 </span>
-                <input v-model="settings.typewriterMode" type="checkbox" class="toggle-check" />
+                <ToggleSwitch v-model="settings.typewriterMode" />
               </label>
             </div>
           </section>
@@ -332,7 +357,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 <span class="block text-sm">自动保存</span>
                 <span class="block text-xs text-muted">定期保存已命名的文档；未命名草稿会自动保留并在下次启动时恢复</span>
               </span>
-              <input v-model="settings.autoSave" type="checkbox" class="toggle-check" />
+              <ToggleSwitch v-model="settings.autoSave" />
             </label>
             <div v-if="settings.autoSave" class="flex items-center gap-2 text-xs text-muted">
               自动保存间隔
@@ -350,14 +375,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 <span class="block text-sm">拼写检查</span>
                 <span class="block text-xs text-muted">在编辑区启用系统拼写检查（英文为主）</span>
               </span>
-              <input v-model="settings.spellcheck" type="checkbox" class="toggle-check" />
+              <ToggleSwitch v-model="settings.spellcheck" />
             </label>
             <label class="toggle-row">
               <span>
                 <span class="block text-sm">启动时恢复上次打开的文档</span>
                 <span class="block text-xs text-muted">重新打开上次退出时保留的标签页</span>
               </span>
-              <input v-model="settings.restoreSession" type="checkbox" class="toggle-check" />
+              <ToggleSwitch v-model="settings.restoreSession" />
             </label>
             <p class="rounded-md border border-border bg-panel px-3 py-2 text-[11px] leading-relaxed text-muted">
               小提示：编辑器支持 Markdown 表格与任务列表；图片可以直接粘贴到文档中，已保存的文档会把图片存入同级的
@@ -369,7 +394,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           <section v-else-if="settingsTab === 'pdf'" class="flex flex-col gap-4">
             <div>
               <span class="field-label">纸张大小</span>
-              <div class="mt-1.5 grid grid-cols-3 gap-2">
+              <div class="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <button
                   v-for="size in pdfPageSizes"
                   :key="size.value"
@@ -420,7 +445,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                   {{ preset.label }}
                 </button>
               </div>
-              <div class="mt-2.5 grid grid-cols-4 gap-2">
+              <div class="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <label
                   v-for="field in marginFields"
                   :key="field.key"
@@ -443,7 +468,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               </div>
             </div>
 
-            <div class="flex items-start gap-4 rounded-md border border-border bg-panel p-3">
+            <div class="flex flex-col items-start gap-4 rounded-md border border-border bg-panel p-3 sm:flex-row">
               <div class="pdf-page-preview shrink-0" :style="pdfPagePreviewStyle">
                 <div class="absolute" :style="pdfContentPreviewStyle">
                   <div class="pdf-preview-line" style="width: 58%; height: 7px"></div>
@@ -473,7 +498,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 <span class="block text-sm">打印背景色</span>
                 <span class="block text-xs text-muted">保留代码块、表格表头的底色；关闭后以纯白背景和黑色文字输出</span>
               </span>
-              <input v-model="settings.pdf.printBackground" type="checkbox" class="toggle-check" />
+              <ToggleSwitch v-model="settings.pdf.printBackground" />
             </label>
 
             <div class="flex justify-end">
@@ -498,7 +523,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 spellcheck="false"
               />
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label class="field-label" for="sync-user">用户名</label>
                 <input
@@ -603,7 +628,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                   <span class="block text-sm">自动同步</span>
                   <span class="block text-xs text-muted">在后台按固定间隔自动执行双向同步</span>
                 </span>
-                <input v-model="settings.sync.autoSync" type="checkbox" class="toggle-check" />
+                <ToggleSwitch v-model="settings.sync.autoSync" />
               </label>
               <div v-if="settings.sync.autoSync" class="flex items-center gap-2 text-xs text-muted">
                 同步间隔
@@ -623,11 +648,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                     开启后，一侧删除的文件会从另一侧移除；默认关闭，仅把文件重新同步回来，避免误删
                   </span>
                 </span>
-                <input
-                  v-model="settings.sync.propagateDeletes"
-                  type="checkbox"
-                  class="toggle-check"
-                />
+                <ToggleSwitch v-model="settings.sync.propagateDeletes" />
               </label>
             </div>
           </section>
@@ -646,7 +667,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 <div class="text-xs text-muted">版本 v{{ APP_VERSION }} · Typora 风格 Markdown 编辑器</div>
               </div>
             </div>
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <button type="button" class="btn-base" @click="openExternalUrl(PROJECT_URL)">
                 项目主页
               </button>
@@ -710,13 +731,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                   <span class="block text-sm">启动时自动检查更新</span>
                   <span class="block text-xs text-muted">每天最多检查一次，有新版本时自动提示</span>
                 </span>
-                <input v-model="settings.autoCheckUpdate" type="checkbox" class="toggle-check" />
+                <ToggleSwitch v-model="settings.autoCheckUpdate" />
               </label>
             </div>
 
             <div class="setting-block">
               <div class="mb-2 text-sm font-medium">快捷键</div>
-              <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-muted">
+              <div class="grid grid-cols-1 gap-x-4 gap-y-1.5 text-xs text-muted sm:grid-cols-2">
                 <div
                   v-for="item in shortcuts"
                   :key="item.keys"
@@ -735,26 +756,51 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </template>
 
 <style scoped>
+.settings-content {
+  max-height: 76vh;
+}
+.nav-item-active {
+  background: var(--primary-soft) !important;
+  color: var(--primary) !important;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .modal-panel nav {
+    scrollbar-width: none;
+  }
+  .modal-panel nav::-webkit-scrollbar {
+    display: none;
+  }
+  .settings-content {
+    max-height: calc(100vh - 150px);
+    max-height: calc(100dvh - 150px);
+  }
+  .seg-btn {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+}
 .field-label {
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--foreground);
 }
 .segmented {
   display: flex;
-  gap: 0.25rem;
-  border-radius: 0.5rem;
+  gap: 0.2rem;
+  border-radius: 0.7rem;
   border: 1px solid var(--border);
   background: var(--panel);
   padding: 0.2rem;
 }
 .seg-btn {
   flex: 1 1 0;
-  border-radius: 0.375rem;
-  padding: 0.35rem 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.5rem;
   font-size: 0.75rem;
+  font-weight: 500;
   color: var(--muted);
-  transition: background-color 0.15s, color 0.15s;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
 .seg-btn:hover {
   color: var(--foreground);
@@ -762,56 +808,58 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .seg-btn-active {
   background: var(--background);
   color: var(--foreground);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px var(--shadow-color);
 }
 .theme-card {
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   border: 1px solid var(--border);
-  padding: 0.4rem;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  background: var(--background);
+  padding: 0.45rem;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 .theme-card:hover {
   border-color: var(--primary);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px var(--shadow-color);
 }
 .theme-card-active {
   border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
+  box-shadow: 0 0 0 1px var(--primary), 0 4px 14px var(--primary-ring);
 }
 .toggle-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   border: 1px solid var(--border);
-  padding: 0.6rem 0.75rem;
-  cursor: pointer;
+  background: var(--background);
+  padding: 0.7rem 0.85rem;
+  transition: border-color 0.15s, background-color 0.15s;
 }
-.toggle-check {
-  width: 1rem;
-  height: 1rem;
-  flex-shrink: 0;
-  accent-color: var(--primary);
-  cursor: pointer;
+.toggle-row:hover {
+  border-color: var(--muted);
 }
 .setting-block {
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  padding: 0.75rem;
-}
-.shortcut-key {
-  border-radius: 0.25rem;
+  border-radius: 0.75rem;
   border: 1px solid var(--border);
   background: var(--panel);
-  padding: 0.05rem 0.35rem;
+  padding: 0.85rem;
+}
+.shortcut-key {
+  border-radius: 0.35rem;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 0.1rem 0.4rem;
   font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
   font-size: 0.6875rem;
   color: var(--foreground);
 }
 .pdf-option-card {
-  border-radius: 0.5rem;
+  border-radius: 0.65rem;
   border: 1px solid var(--border);
-  padding: 0.5rem 0.6rem;
+  background: var(--background);
+  padding: 0.55rem 0.65rem;
   text-align: left;
   transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
@@ -828,9 +876,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   width: 150px;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: 4px;
   background: #ffffff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
 }
 .pdf-preview-line {
   height: 3px;

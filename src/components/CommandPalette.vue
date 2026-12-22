@@ -9,10 +9,12 @@ import {
 } from '../composables/useCommands'
 import { baseName, openPath, updateWindowTitle } from '../composables/useFiles'
 import { showToast } from '../composables/useToast'
+import AppIcon from './AppIcon.vue'
 
 interface PaletteEntry {
   id: string
   title: string
+  icon: string
   hint: string
   keywords?: string
   action: () => void | Promise<void>
@@ -39,6 +41,7 @@ const fileEntries = computed<PaletteEntry[]>(() => {
   const entries: PaletteEntry[] = store.tabs.map((tab) => ({
     id: 'tab-' + tab.id,
     title: tab.title + (tab.dirty ? ' ·' : ''),
+    icon: tab.path ? 'file' : 'sparkles',
     hint: tab.path ?? '未保存',
     action: () => {
       store.setActive(tab.id)
@@ -51,6 +54,7 @@ const fileEntries = computed<PaletteEntry[]>(() => {
     entries.push({
       id: 'recent-' + path,
       title: baseName(path),
+      icon: 'clock',
       hint: path,
       action: () => {
         void openPath(path)
@@ -66,6 +70,7 @@ const allEntries = computed<PaletteEntry[]>(() =>
     : commandItems.map((item) => ({
         id: item.id,
         title: item.title,
+        icon: item.icon,
         hint: item.hint ?? '',
         keywords: item.keywords,
         action: item.run,
@@ -127,47 +132,110 @@ async function execute(entry: PaletteEntry) {
   <div
     v-if="paletteOpen"
     data-print="hide"
-    class="fixed inset-0 z-[80] flex items-start justify-center bg-black/30 px-4 pt-24"
+    class="fixed inset-0 z-[80] flex items-start justify-center bg-black/35 px-3 pt-16 backdrop-blur-md sm:px-4 sm:pt-24"
     @mousedown.self="closePalette"
   >
-    <div
-      class="w-full max-w-[560px] overflow-hidden rounded-xl border border-border bg-background shadow-2xl"
-    >
-      <div class="flex items-center gap-2 border-b border-border px-3 py-2">
-        <span class="shrink-0 text-[11px] text-muted">
-          {{ paletteMode === 'files' ? '快速打开' : '命令' }}
-        </span>
+    <div class="palette-panel overflow-hidden rounded-2xl border border-border bg-background">
+      <div class="flex h-12 items-center gap-2.5 border-b border-border px-3 sm:h-14 sm:gap-3 sm:px-4">
+        <AppIcon name="search" :size="17" class="text-muted" />
         <input
           ref="inputRef"
           v-model="query"
-          class="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none"
-          :placeholder="paletteMode === 'files' ? '输入文件名或路径…' : '输入命令名称…'"
+          class="min-w-0 flex-1 bg-transparent text-[14px] font-medium text-foreground outline-none placeholder:text-muted"
+          :placeholder="paletteMode === 'files' ? '搜索文件或标签页…' : '输入命令…'"
           spellcheck="false"
           @keydown="onKeydown"
         />
+        <span class="kbd">Esc</span>
       </div>
-      <div class="max-h-[55vh] overflow-y-auto py-1">
+      <div class="max-h-[55vh] overflow-y-auto p-1.5">
         <button
           v-for="(entry, index) in filtered"
           :key="entry.id"
           type="button"
-          class="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors"
-          :class="index === selected ? 'bg-panel text-foreground' : 'text-muted hover:bg-panel/60'"
+          class="palette-item"
+          :class="index === selected ? 'palette-item-active' : ''"
           @mouseenter="selected = index"
           @click="execute(entry)"
         >
-          <span class="truncate text-sm">{{ entry.title }}</span>
+          <span class="palette-icon">
+            <AppIcon :name="entry.icon" :size="14" />
+          </span>
+          <span class="min-w-0 truncate text-[13px]">{{ entry.title }}</span>
           <span v-if="entry.hint" class="ml-auto shrink-0 truncate pl-3 text-[11px] text-muted">
             {{ entry.hint }}
           </span>
         </button>
-        <p v-if="filtered.length === 0" class="px-3 py-5 text-center text-xs text-muted">
-          没有匹配项
-        </p>
+        <div v-if="filtered.length === 0" class="flex flex-col items-center gap-2 px-3 py-7 text-center">
+          <AppIcon name="search" :size="20" class="text-muted opacity-60" />
+          <p class="text-xs text-muted">没有匹配项</p>
+        </div>
       </div>
-      <div class="border-t border-border px-3 py-1.5 text-[11px] text-muted">
-        ↑↓ 选择 · Enter 确认 · Esc 关闭 · Ctrl+P 文件 · Ctrl+Shift+P 命令
+      <div
+        class="flex items-center justify-between border-t border-border bg-panel px-3 py-2 text-[11px] text-muted sm:px-4"
+      >
+        <div class="flex items-center gap-3">
+          <span class="flex items-center gap-1">
+            <span class="kbd">↑</span>
+            <span class="kbd">↓</span>
+            选择
+          </span>
+          <span class="flex items-center gap-1">
+            <span class="kbd">Enter</span>
+            确认
+          </span>
+        </div>
+        <span class="flex items-center gap-1.5">
+          <span class="kbd">{{ paletteMode === 'files' ? 'Ctrl P' : 'Ctrl Shift P' }}</span>
+          {{ paletteMode === 'files' ? '快速打开' : '命令面板' }}
+        </span>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.palette-panel {
+  width: 100%;
+  max-width: 600px;
+  box-shadow: 0 28px 80px var(--shadow-color), 0 2px 8px var(--shadow-color);
+  animation: panel-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.palette-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.65rem;
+  border-radius: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  color: var(--muted);
+  transition: background-color 0.12s, color 0.12s;
+}
+.palette-item:hover,
+.palette-item-active {
+  background: var(--primary-softer);
+  color: var(--foreground);
+}
+.palette-item-active {
+  background: var(--primary-soft);
+}
+.palette-icon {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+}
+.palette-item-active .palette-icon {
+  border-color: transparent;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+</style>

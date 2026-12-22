@@ -10,6 +10,7 @@ import { exportHtml, exportPdf } from '../composables/useExport'
 import { openSettings } from '../composables/useSettings'
 import { showToast } from '../composables/useToast'
 import { useEditorStore } from '../stores/editor'
+import AppIcon from './AppIcon.vue'
 
 const IMAGE_FILTERS = [
   { name: '图片', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'] },
@@ -161,236 +162,287 @@ async function runExportPdf() {
   showExportMenu.value = false
   await exportPdf()
 }
+
+function openPdfSettings() {
+  showExportMenu.value = false
+  openSettings('pdf')
+}
 </script>
 
 <template>
   <div
     data-print="hide"
-    class="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-background px-3"
+    class="flex h-12 shrink-0 items-center gap-1 border-b border-border bg-background px-2 md:h-11 md:px-3"
   >
-    <button class="tool-btn" title="打开 (Ctrl+O)" @click="openFile">打开</button>
-    <button class="tool-btn" title="保存 (Ctrl+S)" @click="saveFile">保存</button>
-    <button class="tool-btn" title="另存为 (Ctrl+Shift+S)" @click="saveFileAs">另存为</button>
+    <div class="toolbar-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+      <div class="toolbar-group">
+      <button class="icon-btn" title="打开 (Ctrl+O)" @click="openFile">
+        <AppIcon name="folder-open" :size="16" />
+      </button>
+      <button class="icon-btn" title="保存 (Ctrl+S)" @click="saveFile">
+        <AppIcon name="save" :size="16" />
+      </button>
+      <button class="icon-btn hide-xs" title="另存为 (Ctrl+Shift+S)" @click="saveFileAs">
+        <AppIcon name="save-as" :size="16" />
+      </button>
+    </div>
 
     <template v-if="!sourceMode">
-      <span class="mx-1 h-4 w-px bg-border"></span>
+      <span class="toolbar-sep"></span>
 
-      <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': active('bold') }"
-        title="粗体 (Ctrl+B)"
-        @click="run((e) => e.chain().focus().toggleBold().run())"
-      >
-        <b>B</b>
-      </button>
-      <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': active('italic') }"
-        title="斜体 (Ctrl+I)"
-        @click="run((e) => e.chain().focus().toggleItalic().run())"
-      >
-        <i>I</i>
-      </button>
-      <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': active('strike') }"
-        title="删除线"
-        @click="run((e) => e.chain().focus().toggleStrike().run())"
-      >
-        <s>S</s>
-      </button>
-      <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': active('code') }"
-        title="行内代码"
-        @click="run((e) => e.chain().focus().toggleCode().run())"
-      >
-        &lt;/&gt;
-      </button>
+      <div class="toolbar-group">
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('bold') }"
+          title="粗体 (Ctrl+B)"
+          @click="run((e) => e.chain().focus().toggleBold().run())"
+        >
+          <AppIcon name="bold" :size="15" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('italic') }"
+          title="斜体 (Ctrl+I)"
+          @click="run((e) => e.chain().focus().toggleItalic().run())"
+        >
+          <AppIcon name="italic" :size="15" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('strike') }"
+          title="删除线"
+          @click="run((e) => e.chain().focus().toggleStrike().run())"
+        >
+          <AppIcon name="strikethrough" :size="15" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('code') }"
+          title="行内代码"
+          @click="run((e) => e.chain().focus().toggleCode().run())"
+        >
+          <AppIcon name="code" :size="15" />
+        </button>
+      </div>
 
-      <span class="mx-1 h-4 w-px bg-border"></span>
+      <span class="toolbar-sep"></span>
 
-      <select
-        class="tool-btn heading-select"
-        :value="headingValue()"
-        title="标题级别"
-        aria-label="标题级别"
-        @change="onHeadingChange"
-      >
-        <option value="0">正文</option>
-        <option v-for="level in [1, 2, 3, 4, 5, 6]" :key="level" :value="String(level)">
-          H{{ level }}
-        </option>
-      </select>
+      <div class="relative flex items-center">
+        <AppIcon
+          name="heading"
+          :size="14"
+          class="pointer-events-none absolute left-2.5 text-muted"
+        />
+        <select
+          class="tool-select"
+          :value="headingValue()"
+          title="标题级别"
+          aria-label="标题级别"
+          @change="onHeadingChange"
+        >
+          <option value="0">正文</option>
+          <option v-for="level in [1, 2, 3, 4, 5, 6]" :key="level" :value="String(level)">
+            H{{ level }}
+          </option>
+        </select>
+      </div>
 
-      <span class="mx-1 h-4 w-px bg-border"></span>
+      <span class="toolbar-sep"></span>
 
-      <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': active('bulletList') }"
-        title="无序列表"
-        @click="run((e) => e.chain().focus().toggleBulletList().run())"
-      >
-        • 列表
-      </button>
-      <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': active('orderedList') }"
-        title="有序列表"
-        @click="run((e) => e.chain().focus().toggleOrderedList().run())"
-      >
-        1. 列表
-      </button>
-      <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': active('taskList') }"
-        title="任务列表"
-        @click="run((e) => e.chain().focus().toggleTaskList().run())"
-      >
-        任务
-      </button>
-      <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': active('blockquote') }"
-        title="引用"
-        @click="run((e) => e.chain().focus().toggleBlockquote().run())"
-      >
-        引用
-      </button>
-      <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': active('codeBlock') }"
-        title="代码块"
-        @click="run((e) => e.chain().focus().toggleCodeBlock().run())"
-      >
-        代码块
-      </button>
-      <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': active('link') }"
-        title="链接 (Ctrl+点击打开)"
-        @click="setLink"
-      >
-        链接
-      </button>
-      <button
-        class="tool-btn"
-        title="分割线"
-        @click="run((e) => e.chain().focus().setHorizontalRule().run())"
-      >
-        —
-      </button>
-      <button
-        class="tool-btn"
-        title="插入表格"
-        @click="
-          run((e) =>
-            e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-          )
-        "
-      >
-        表格
-      </button>
-      <button class="tool-btn" title="插入图片（也支持直接粘贴图片）" @click="openImageDialog">
-        图片
-      </button>
+      <div class="toolbar-group">
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('bulletList') }"
+          title="无序列表"
+          @click="run((e) => e.chain().focus().toggleBulletList().run())"
+        >
+          <AppIcon name="list" :size="16" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('orderedList') }"
+          title="有序列表"
+          @click="run((e) => e.chain().focus().toggleOrderedList().run())"
+        >
+          <AppIcon name="ordered-list" :size="16" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('taskList') }"
+          title="任务列表"
+          @click="run((e) => e.chain().focus().toggleTaskList().run())"
+        >
+          <AppIcon name="checklist" :size="16" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('blockquote') }"
+          title="引用"
+          @click="run((e) => e.chain().focus().toggleBlockquote().run())"
+        >
+          <AppIcon name="quote" :size="15" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('codeBlock') }"
+          title="代码块"
+          @click="run((e) => e.chain().focus().toggleCodeBlock().run())"
+        >
+          <AppIcon name="code-block" :size="16" />
+        </button>
+      </div>
+
+      <span class="toolbar-sep"></span>
+
+      <div class="toolbar-group">
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('link') }"
+          title="链接 (Ctrl+点击打开)"
+          @click="setLink"
+        >
+          <AppIcon name="link" :size="15" />
+        </button>
+        <button
+          class="icon-btn"
+          title="分割线"
+          @click="run((e) => e.chain().focus().setHorizontalRule().run())"
+        >
+          <AppIcon name="minus" :size="16" />
+        </button>
+        <button
+          class="icon-btn"
+          title="插入表格"
+          @click="
+            run((e) =>
+              e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+            )
+          "
+        >
+          <AppIcon name="table" :size="16" />
+        </button>
+        <button class="icon-btn" title="插入图片（也支持直接粘贴图片）" @click="openImageDialog">
+          <AppIcon name="image" :size="16" />
+        </button>
+      </div>
     </template>
+    </div>
 
-    <div class="ml-auto flex items-center gap-1">
-      <button class="tool-btn" title="查找与替换 (Ctrl+F / Ctrl+H)" @click="openFind('find')">
-        查找
+    <div class="flex shrink-0 items-center gap-1 border-l border-border pl-1.5 md:pl-2">
+      <button class="icon-btn" title="查找与替换 (Ctrl+F / Ctrl+H)" @click="openFind('find')">
+        <AppIcon name="search" :size="16" />
       </button>
       <div class="relative">
         <button
-          class="tool-btn"
+          class="tool-pill"
+          :class="{ 'tool-pill-active': showExportMenu }"
           title="导出文档"
           @click.stop="showExportMenu = !showExportMenu"
         >
-          导出 ▾
+          <AppIcon name="download" :size="15" />
+          <span class="hidden sm:inline">导出</span>
+          <span class="hidden sm:inline-flex">
+            <AppIcon name="chevron-down" :size="12" />
+          </span>
         </button>
         <div
           v-if="showExportMenu"
-          class="absolute right-0 top-full z-40 mt-1 w-36 rounded-md border border-border bg-background py-1 shadow-lg"
+          class="export-menu absolute right-0 top-full z-40 mt-1.5 w-48 rounded-xl border border-border bg-background p-1.5 shadow-2xl"
           @click.stop
         >
-          <button
-            type="button"
-            class="block w-full px-3 py-1.5 text-left text-xs text-foreground hover:bg-panel"
-            @click="runExportHtml"
-          >
-            导出为 HTML…
+          <button type="button" class="export-menu-item" @click="runExportHtml">
+            <AppIcon name="file" :size="15" />
+            <span>导出为 HTML…</span>
           </button>
-          <button
-            type="button"
-            class="block w-full px-3 py-1.5 text-left text-xs text-foreground hover:bg-panel"
-            @click="runExportPdf"
-          >
-            导出为 PDF / 打印
+          <button type="button" class="export-menu-item" @click="runExportPdf">
+            <AppIcon name="download" :size="15" />
+            <span>导出为 PDF / 打印</span>
+          </button>
+          <button type="button" class="export-menu-item" @click="openPdfSettings">
+            <AppIcon name="settings" :size="15" />
+            <span>PDF 导出设置…</span>
           </button>
         </div>
       </div>
       <button
-        class="tool-btn"
-        :class="{ 'tool-btn-active': sourceMode }"
+        class="tool-pill"
+        :class="{ 'tool-pill-active': sourceMode }"
         :title="sourceMode ? '切换到所见即所得 (Ctrl+/)' : '源码模式 (Ctrl+/)'"
         @click="toggleSourceMode"
       >
-        {{ sourceMode ? '所见即所得' : '源码' }}
+        <AppIcon name="code-block" :size="15" />
+        <span class="hidden sm:inline">{{ sourceMode ? '所见即所得' : '源码' }}</span>
       </button>
       <button
-        class="tool-btn"
+        class="icon-btn"
         :title="isDark ? '切换到浅色主题' : '切换到深色主题'"
         @click="toggleTheme"
       >
-        {{ isDark ? '浅色' : '深色' }}
+        <AppIcon :name="isDark ? 'sun' : 'moon'" :size="16" />
       </button>
-      <button class="tool-btn" title="设置与主题 (Ctrl+,)" @click="openSettings()">设置</button>
+      <button class="icon-btn" title="设置与主题 (Ctrl+,)" @click="openSettings()">
+        <AppIcon name="settings" :size="16" />
+      </button>
     </div>
 
     <div
       v-if="showImageDialog"
-      class="fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-24"
+      class="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-24 backdrop-blur-sm"
       @click.self="closeImageDialog"
       @keydown="onDialogKeydown"
     >
-      <div class="w-[420px] rounded-lg border border-border bg-panel p-4 shadow-xl">
-        <h2 class="text-sm font-medium text-foreground">插入图片</h2>
-        <div class="mt-3">
-          <label class="text-xs text-muted" for="image-src-input">图片地址</label>
+      <div class="w-full max-w-[420px] rounded-2xl border border-border bg-background p-5 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span
+              class="flex size-8 items-center justify-center rounded-lg"
+              style="background: var(--primary-soft); color: var(--primary)"
+            >
+              <AppIcon name="image" :size="16" />
+            </span>
+            <h2 class="text-sm font-semibold text-foreground">插入图片</h2>
+          </div>
+          <button class="icon-btn" title="关闭" @click="closeImageDialog">
+            <AppIcon name="x" :size="15" />
+          </button>
+        </div>
+        <div class="mt-4">
+          <label class="text-xs font-medium text-muted" for="image-src-input">图片地址</label>
           <input
             id="image-src-input"
             ref="imageInput"
             v-model="imageSrc"
             type="text"
-            class="dialog-input mt-1"
+            class="input-base mt-1.5"
             placeholder="https://example.com/image.png"
           />
         </div>
         <div class="mt-3">
-          <label class="text-xs text-muted" for="image-alt-input">替代文字（可选）</label>
+          <label class="text-xs font-medium text-muted" for="image-alt-input">替代文字（可选）</label>
           <input
             id="image-alt-input"
             v-model="imageAlt"
             type="text"
-            class="dialog-input mt-1"
+            class="input-base mt-1.5"
             placeholder="图片描述"
           />
         </div>
-        <div class="mt-4 flex items-center justify-between">
+        <div class="mt-5 flex items-center justify-between">
           <button
             type="button"
-            class="dialog-btn"
+            class="btn-base"
             :disabled="!isTauri()"
             :title="isTauri() ? '选择本地图片' : '仅桌面端可用'"
             @click="pickLocalImage"
           >
-            选择本地图片…
+            <AppIcon name="folder-open" :size="14" />
+            <span>选择本地图片…</span>
           </button>
           <div class="flex items-center gap-2">
-            <button type="button" class="tool-btn" @click="closeImageDialog">取消</button>
+            <button type="button" class="btn-base" @click="closeImageDialog">取消</button>
             <button
               type="button"
-              class="dialog-btn-primary"
+              class="btn-base btn-primary"
               :disabled="!imageSrc.trim()"
               @click="submitImage"
             >
@@ -404,78 +456,134 @@ async function runExportPdf() {
 </template>
 
 <style scoped>
-.tool-btn {
+.toolbar-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+.toolbar-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.toolbar-scroll::-webkit-scrollbar {
+  display: none;
+}
+.toolbar-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  flex-shrink: 0;
+  background: var(--border);
+}
+.icon-btn {
   display: inline-flex;
-  height: 1.75rem;
-  min-width: 1.75rem;
+  width: 30px;
+  height: 30px;
   align-items: center;
   justify-content: center;
-  border-radius: 0.375rem;
-  padding: 0 0.5rem;
-  font-size: 0.75rem;
+  border-radius: 8px;
   color: var(--muted);
-  transition: background-color 0.15s, color 0.15s;
+  transition: background-color 0.15s, color 0.15s, transform 0.1s;
 }
-.tool-btn:hover {
+.icon-btn:hover {
   background: var(--panel);
   color: var(--foreground);
+}
+.icon-btn:active {
+  transform: scale(0.96);
 }
 .tool-btn-active {
-  background: var(--panel);
+  background: var(--primary-soft);
   color: var(--primary);
 }
-.heading-select {
-  border: 0;
+.tool-btn-active:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.tool-pill {
+  display: inline-flex;
+  height: 30px;
+  align-items: center;
+  gap: 5px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.tool-pill:hover {
+  background: var(--panel);
+  color: var(--foreground);
+}
+.tool-pill-active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.tool-select {
+  appearance: none;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: transparent;
+  padding: 0 8px 0 28px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--foreground);
   cursor: pointer;
-  text-align: center;
-}
-.heading-select:focus {
   outline: none;
+  transition: background-color 0.15s;
 }
-.heading-select option {
+.tool-select:hover {
+  background: var(--panel);
+}
+.tool-select:focus {
+  box-shadow: 0 0 0 3px var(--primary-ring);
+}
+.tool-select option {
   background: var(--background);
   color: var(--foreground);
 }
-.dialog-input {
-  display: block;
+.export-menu {
+  animation: panel-in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.export-menu-item {
+  display: flex;
   width: 100%;
-  border-radius: 0.375rem;
-  border: 1px solid var(--border);
-  background: var(--background);
-  padding: 0.5rem 0.75rem;
-  font-size: 0.8125rem;
-  color: var(--foreground);
-  outline: none;
-}
-.dialog-input:focus {
-  border-color: var(--primary);
-}
-.dialog-btn {
-  border-radius: 0.375rem;
-  border: 1px solid var(--border);
-  padding: 0.375rem 0.75rem;
-  font-size: 0.75rem;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 12px;
   color: var(--foreground);
   transition: background-color 0.15s;
 }
-.dialog-btn:hover:not(:disabled) {
-  background: var(--background);
+.export-menu-item:hover {
+  background: var(--panel);
 }
-.dialog-btn:disabled,
-.dialog-btn-primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+@media (max-width: 639px) {
+  .hide-xs {
+    display: none;
+  }
 }
-.dialog-btn-primary {
-  border-radius: 0.375rem;
-  background: var(--primary);
-  padding: 0.375rem 0.875rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: #fff;
-}
-.dialog-btn-primary:hover:not(:disabled) {
-  opacity: 0.9;
+@media (max-width: 767px) {
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .tool-pill {
+    height: 34px;
+    min-width: 34px;
+    justify-content: center;
+    padding: 0 7px;
+  }
+  .tool-select {
+    height: 34px;
+  }
+  .toolbar-sep {
+    margin: 0 4px;
+  }
 }
 </style>

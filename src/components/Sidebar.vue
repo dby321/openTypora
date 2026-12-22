@@ -9,6 +9,7 @@ import {
   pickWorkspaceFolder,
   refreshWorkspace,
   sidebarCollapsed,
+  sidebarMobileOpen,
   sidebarPanel,
   toggleWorkspaceDir,
   workspaceExpanded,
@@ -18,6 +19,8 @@ import {
   type WorkspaceNode,
 } from '../composables/useWorkspace'
 import { APP_VERSION } from '../constants'
+import { isMobile } from '../composables/useResponsive'
+import AppIcon from './AppIcon.vue'
 
 interface OutlineItem {
   key: string
@@ -36,6 +39,12 @@ interface FlatNode {
 const store = useEditorStore()
 const outline = ref<OutlineItem[]>([])
 let refreshBound: (() => void) | null = null
+
+const panelTabs = [
+  { id: 'outline' as const, label: '大纲', icon: 'outline' },
+  { id: 'recent' as const, label: '最近', icon: 'clock' },
+  { id: 'files' as const, label: '文件', icon: 'folder' },
+]
 
 function fileName(path: string): string {
   return path.split(/[\\/]/).pop() || path
@@ -92,6 +101,7 @@ function refreshOutline() {
 }
 
 function jumpTo(item: OutlineItem) {
+  if (isMobile.value) sidebarMobileOpen.value = false
   if (sourceMode.value) {
     const textarea = document.getElementById('source-editor') as HTMLTextAreaElement | null
     if (!textarea) return
@@ -127,10 +137,30 @@ function workspaceName(): string {
   return workspaceRoot.value.split(/[\\/]/).filter(Boolean).pop() ?? workspaceRoot.value
 }
 
+function openRailPanel(panel: 'outline' | 'recent' | 'files') {
+  sidebarPanel.value = panel
+  sidebarCollapsed.value = false
+}
+
+function closeOrCollapseSidebar() {
+  if (isMobile.value) sidebarMobileOpen.value = false
+  else sidebarCollapsed.value = true
+}
+
+function openRecent(path: string) {
+  if (isMobile.value) sidebarMobileOpen.value = false
+  void openPath(path)
+}
+
 function isFileActive(path: string): boolean {
   const active = store.activeTab?.path
   if (!active) return false
   return toPosixPath(active).toLowerCase() === toPosixPath(path).toLowerCase()
+}
+
+async function openFileFromTree(path: string) {
+  if (isMobile.value) sidebarMobileOpen.value = false
+  await openPath(path)
 }
 
 async function createIn(dir: string) {
@@ -160,244 +190,367 @@ watch([sourceMode, sourceText, () => store.activeId], () => {
 <template>
   <aside
     data-print="hide"
-    class="flex shrink-0 flex-col border-r border-border bg-panel transition-all"
-    :class="sidebarCollapsed ? 'w-10' : 'w-60'"
+    class="sidebar-root flex shrink-0 flex-col border-r border-border bg-panel transition-[width] duration-200"
+    :class="[
+      sidebarCollapsed && !isMobile ? 'w-14' : 'w-[264px]',
+      { 'mobile-open': sidebarMobileOpen },
+    ]"
   >
-    <div class="flex h-9 shrink-0 items-center border-b border-border px-2">
-      <button
-        type="button"
-        class="flex size-6 items-center justify-center rounded text-muted hover:bg-border hover:text-foreground"
-        :title="sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'"
-        @click="sidebarCollapsed = !sidebarCollapsed"
-      >
-        {{ sidebarCollapsed ? '›' : '‹' }}
-      </button>
-      <span v-if="!sidebarCollapsed" class="ml-1 text-xs font-medium">工作区</span>
-    </div>
+    <!-- Collapsed rail -->
+    <template v-if="sidebarCollapsed && !isMobile">
+      <div class="flex h-11 shrink-0 items-center justify-center border-b border-border">
+        <button class="icon-btn" title="展开侧边栏" @click="sidebarCollapsed = false">
+          <AppIcon name="panel-left" :size="17" />
+        </button>
+      </div>
+      <div class="flex flex-1 flex-col items-center gap-1.5 py-3">
+        <button
+          v-for="tab in panelTabs"
+          :key="tab.id"
+          type="button"
+          class="rail-btn"
+          :class="{ 'rail-btn-active': sidebarPanel === tab.id }"
+          :title="tab.label"
+          @click="openRailPanel(tab.id)"
+        >
+          <AppIcon :name="tab.icon" :size="17" />
+        </button>
+      </div>
+      <div class="flex justify-center pb-3 text-[10px] font-medium text-muted">
+        v{{ APP_VERSION }}
+      </div>
+    </template>
 
-    <template v-if="!sidebarCollapsed">
-      <div class="flex gap-1 px-2 pt-2">
+    <!-- Expanded sidebar -->
+    <template v-else>
+      <div class="flex h-11 shrink-0 items-center justify-between px-3">
+        <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+          工作区
+        </span>
         <button
-          type="button"
-          class="sidebar-tab"
-          :class="sidebarPanel === 'outline' ? 'sidebar-tab-active' : ''"
-          @click="sidebarPanel = 'outline'"
+          class="icon-btn"
+          :title="isMobile ? '关闭侧边栏' : '折叠侧边栏'"
+          @click="closeOrCollapseSidebar"
         >
-          大纲
-        </button>
-        <button
-          type="button"
-          class="sidebar-tab"
-          :class="sidebarPanel === 'recent' ? 'sidebar-tab-active' : ''"
-          @click="sidebarPanel = 'recent'"
-        >
-          最近
-        </button>
-        <button
-          type="button"
-          class="sidebar-tab"
-          :class="sidebarPanel === 'files' ? 'sidebar-tab-active' : ''"
-          @click="sidebarPanel = 'files'"
-        >
-          文件
+          <AppIcon :name="isMobile ? 'x' : 'chevron-left'" :size="16" />
         </button>
       </div>
 
-      <div v-if="sidebarPanel === 'outline'" class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+      <div class="px-2.5 pb-2.5">
+        <div class="segmented-nav">
+          <button
+            v-for="tab in panelTabs"
+            :key="tab.id"
+            type="button"
+            class="nav-seg"
+            :class="{ 'nav-seg-active': sidebarPanel === tab.id }"
+            @click="sidebarPanel = tab.id"
+          >
+            <AppIcon :name="tab.icon" :size="14" />
+            <span>{{ tab.label }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Outline -->
+      <div v-if="sidebarPanel === 'outline'" class="min-h-0 flex-1 overflow-y-auto px-2 py-1">
         <button
           v-for="item in outline"
           :key="item.key"
           type="button"
-          class="block w-full truncate rounded px-2 py-1 text-left text-xs text-muted hover:bg-background hover:text-foreground"
-          :style="{ paddingLeft: 0.5 + (item.level - 1) * 0.75 + 'rem' }"
+          class="outline-item block w-full truncate rounded-lg py-1.5 pr-2 text-left text-xs text-muted transition-colors hover:bg-background hover:text-foreground"
+          :style="{ paddingLeft: 0.55 + (item.level - 1) * 0.75 + 'rem' }"
           :title="item.text"
           @click="jumpTo(item)"
         >
           {{ item.text }}
         </button>
-        <p v-if="outline.length === 0" class="px-2 py-1.5 text-xs text-muted">当前文档没有标题</p>
+        <div
+          v-if="outline.length === 0"
+          class="flex flex-col items-center gap-2.5 px-4 pt-10 text-center"
+        >
+          <span
+            class="flex size-10 items-center justify-center rounded-xl border border-border bg-background text-muted"
+          >
+            <AppIcon name="outline" :size="18" />
+          </span>
+          <p class="text-xs text-muted">当前文档没有标题</p>
+        </div>
       </div>
 
-      <div
-        v-else-if="sidebarPanel === 'recent'"
-        class="flex min-h-0 flex-1 flex-col"
-      >
-        <div class="min-h-0 flex-1 overflow-y-auto px-2 py-2">
+      <!-- Recent -->
+      <div v-else-if="sidebarPanel === 'recent'" class="flex min-h-0 flex-1 flex-col">
+        <div class="min-h-0 flex-1 overflow-y-auto px-2 py-1">
           <button
             v-for="path in store.recentPaths"
             :key="path"
             type="button"
-            class="block w-full truncate rounded px-2 py-1.5 text-left text-xs text-muted hover:bg-background hover:text-foreground"
+            class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-muted transition-colors hover:bg-background hover:text-foreground"
             :title="path"
-            @click="openPath(path)"
+            @click="openRecent(path)"
           >
-            {{ fileName(path) }}
+            <AppIcon name="file" :size="14" class="text-muted" />
+            <span class="truncate">{{ fileName(path) }}</span>
           </button>
-          <p v-if="store.recentPaths.length === 0" class="px-2 py-1.5 text-xs text-muted">
-            还没有最近文件
-          </p>
+          <div
+            v-if="store.recentPaths.length === 0"
+            class="flex flex-col items-center gap-2.5 px-4 pt-10 text-center"
+          >
+            <span
+              class="flex size-10 items-center justify-center rounded-xl border border-border bg-background text-muted"
+            >
+              <AppIcon name="clock" :size="18" />
+            </span>
+            <p class="text-xs text-muted">还没有最近文件</p>
+          </div>
         </div>
-        <div v-if="store.recentPaths.length > 0" class="border-t border-border px-3 py-1.5">
+        <div
+          v-if="store.recentPaths.length > 0"
+          class="border-t border-border px-2.5 py-2"
+        >
           <button
             type="button"
-            class="text-[11px] text-muted hover:text-foreground"
+            class="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] text-muted transition-colors hover:text-foreground"
             @click="store.clearRecent()"
           >
-            清空最近记录
+            <AppIcon name="x" :size="12" />
+            <span>清空最近记录</span>
           </button>
         </div>
       </div>
 
+      <!-- Files / workspace -->
       <div v-else class="flex min-h-0 flex-1 flex-col">
         <template v-if="workspaceRoot">
-          <div class="flex items-center gap-1 border-b border-border px-2 py-1.5">
-            <span class="min-w-0 flex-1 truncate text-[11px] font-medium" :title="workspaceRoot">
+          <div class="flex items-center gap-1 border-b border-border px-2.5 py-2">
+            <span
+              class="flex size-6 shrink-0 items-center justify-center rounded-md"
+              style="background: var(--primary-soft); color: var(--primary)"
+            >
+              <AppIcon name="folder" :size="14" />
+            </span>
+            <span class="min-w-0 flex-1 truncate text-xs font-medium" :title="workspaceRoot">
               {{ workspaceName() }}
             </span>
-            <button
-              type="button"
-              class="side-icon-btn"
-              title="刷新文件列表"
-              @click="refreshWorkspace"
-            >
-              ↻
+            <button class="icon-btn icon-btn-sm" title="刷新文件列表" @click="refreshWorkspace">
+              <AppIcon name="refresh" :size="13" />
             </button>
-            <button
-              type="button"
-              class="side-icon-btn"
-              title="在根目录新建 Markdown 文件"
-              @click="createIn(workspaceRoot)"
-            >
-              +
+            <button class="icon-btn icon-btn-sm" title="在根目录新建 Markdown" @click="createIn(workspaceRoot)">
+              <AppIcon name="file-plus" :size="14" />
             </button>
-            <button
-              type="button"
-              class="side-icon-btn text-[10px]"
-              title="更换文件夹"
-              @click="pickWorkspaceFolder"
-            >
-              更改
+            <button class="icon-btn icon-btn-sm" title="更换文件夹" @click="pickWorkspaceFolder">
+              <AppIcon name="folder-open" :size="14" />
             </button>
           </div>
           <div class="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
-            <p v-if="workspaceLoading && workspaceTree.length === 0" class="px-2 py-1.5 text-xs text-muted">
-              正在读取…
-            </p>
             <p
-              v-else-if="workspaceTree.length === 0"
+              v-if="workspaceLoading && workspaceTree.length === 0"
               class="px-2 py-1.5 text-xs text-muted"
             >
+              正在读取…
+            </p>
+            <p v-else-if="workspaceTree.length === 0" class="px-2 py-1.5 text-xs text-muted">
               文件夹中没有 Markdown 文档
             </p>
             <div
               v-for="item in flatNodes"
               :key="item.node.path"
-              class="group flex items-center rounded hover:bg-background"
-              :class="{ 'bg-background': !item.node.isDir && isFileActive(item.node.path) }"
-              :style="{ paddingLeft: 0.35 + item.depth * 0.75 + 'rem' }"
+              class="group flex items-center rounded-md pr-1 transition-colors hover:bg-background"
+              :class="{ 'file-row-active': !item.node.isDir && isFileActive(item.node.path) }"
+              :style="{ paddingLeft: 0.25 + item.depth * 0.75 + 'rem' }"
             >
               <button
                 v-if="item.node.isDir"
                 type="button"
-                class="flex min-w-0 flex-1 items-center gap-1 py-1 pr-1 text-left text-xs text-foreground"
+                class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 text-left text-xs text-foreground"
                 :title="item.node.path"
                 @click="toggleWorkspaceDir(item.node.path)"
               >
-                <span class="w-3 shrink-0 text-[10px] text-muted">
-                  {{ workspaceExpanded.has(item.node.path) ? '▾' : '▸' }}
-                </span>
+                <AppIcon
+                  name="chevron-right"
+                  :size="12"
+                  class="text-muted transition-transform duration-150"
+                  :class="workspaceExpanded.has(item.node.path) ? 'rotate-90' : ''"
+                />
+                <AppIcon
+                  :name="workspaceExpanded.has(item.node.path) ? 'folder-open' : 'folder'"
+                  :size="14"
+                  class="text-muted"
+                />
                 <span class="truncate font-medium">{{ item.node.name }}</span>
               </button>
               <button
                 v-else
                 type="button"
-                class="flex min-w-0 flex-1 items-center gap-1 py-1 pr-1 text-left text-xs"
+                class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 text-left text-xs transition-colors"
                 :class="
                   isFileActive(item.node.path)
                     ? 'font-medium text-primary'
                     : 'text-muted hover:text-foreground'
                 "
                 :title="item.node.path"
-                @click="openPath(item.node.path)"
+                @click="openFileFromTree(item.node.path)"
               >
-                <span class="w-3 shrink-0 text-center text-[10px] text-muted">·</span>
+                <span class="w-3 shrink-0"></span>
+                <AppIcon name="file" :size="14" />
                 <span class="truncate">{{ item.node.name }}</span>
               </button>
               <button
                 v-if="item.node.isDir"
                 type="button"
-                class="side-icon-btn mr-1 opacity-0 group-hover:opacity-100"
+                class="icon-btn icon-btn-sm opacity-0 transition-opacity group-hover:opacity-100"
                 title="在此文件夹新建 Markdown"
                 @click.stop="createIn(item.node.path)"
               >
-                +
+                <AppIcon name="plus" :size="13" />
               </button>
             </div>
           </div>
-          <div class="flex items-center justify-between border-t border-border px-3 py-1.5">
+          <div class="flex items-center justify-between border-t border-border px-2.5 py-2">
             <button
               type="button"
-              class="text-[11px] text-muted hover:text-foreground"
+              class="text-[11px] text-muted transition-colors hover:text-foreground"
               @click="clearWorkspace"
             >
               关闭工作区
             </button>
             <button
               type="button"
-              class="text-[11px] text-muted hover:text-foreground"
+              class="text-[11px] text-muted transition-colors hover:text-foreground"
               @click="refreshWorkspace"
             >
               刷新
             </button>
           </div>
         </template>
-        <div v-else class="flex flex-1 flex-col items-center justify-center gap-2.5 px-4 text-center">
+        <div
+          v-else
+          class="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center"
+        >
+          <span
+            class="flex size-11 items-center justify-center rounded-2xl border border-border bg-background text-muted"
+          >
+            <AppIcon name="folder-open" :size="20" />
+          </span>
           <p class="text-xs leading-relaxed text-muted">
             打开一个文件夹，在侧边栏浏览其中的 Markdown 文档
           </p>
           <button type="button" class="btn-base" @click="pickWorkspaceFolder">
-            选择文件夹
+            <AppIcon name="folder-open" :size="14" />
+            <span>选择文件夹</span>
           </button>
         </div>
       </div>
-      <div class="border-t border-border px-3 py-2 text-[11px] text-muted">
-        openTypora · {{ APP_VERSION }}
+
+      <div class="flex items-center gap-1.5 border-t border-border px-3 py-2 text-[11px] text-muted">
+        <span class="size-1.5 rounded-full" style="background: var(--primary)"></span>
+        <span>openTypora · v{{ APP_VERSION }}</span>
       </div>
     </template>
   </aside>
 </template>
 
 <style scoped>
-.sidebar-tab {
-  flex: 1;
-  border-radius: 0.375rem;
-  padding: 0.25rem 0.35rem;
-  font-size: 0.6875rem;
+.icon-btn {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
   color: var(--muted);
   transition: background-color 0.15s, color 0.15s;
 }
-.sidebar-tab:hover {
-  background: var(--background);
-  color: var(--foreground);
-}
-.sidebar-tab-active {
-  background: var(--background);
-  color: var(--primary);
-}
-.side-icon-btn {
-  display: inline-flex;
-  height: 1.25rem;
-  min-width: 1.25rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.25rem;
-  padding: 0 0.25rem;
-  font-size: 0.75rem;
-  color: var(--muted);
-  transition: background-color 0.15s, color 0.15s, opacity 0.15s;
-}
-.side-icon-btn:hover {
+.icon-btn:hover {
   background: var(--border);
   color: var(--foreground);
+}
+.icon-btn-sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+.segmented-nav {
+  display: flex;
+  gap: 2px;
+  border-radius: 0.65rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+  padding: 2px;
+}
+.nav-seg {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  height: 26px;
+  border-radius: 0.45rem;
+  font-size: 11.5px;
+  color: var(--muted);
+  transition: background-color 0.15s, color 0.15s;
+}
+.nav-seg:hover {
+  color: var(--foreground);
+}
+.nav-seg-active {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+.rail-btn {
+  display: flex;
+  width: 38px;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--muted);
+  transition: background-color 0.15s, color 0.15s;
+}
+.rail-btn:hover {
+  background: var(--background);
+  color: var(--foreground);
+}
+.rail-btn-active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.outline-item {
+  border-left: 2px solid transparent;
+}
+.outline-item:hover {
+  border-left-color: var(--primary);
+}
+.file-row-active {
+  background: var(--primary-soft);
+}
+.file-row-active:hover {
+  background: var(--primary-soft);
+}
+@media (max-width: 767px) {
+  .sidebar-root {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    width: 288px !important;
+    max-width: 86vw;
+    transform: translateX(-105%);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+    box-shadow: none;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .sidebar-root.mobile-open {
+    transform: translateX(0);
+    box-shadow: 0 24px 80px var(--shadow-color);
+  }
+  .outline-item {
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+  }
 }
 </style>
