@@ -1084,3 +1084,26 @@ button:disabled {
   background: var(--panel);
   color: var(--foreground);
 }
+
+#mindmap-print-root {
+  display: none;
+}
+@media print {
+  body.mindmap-printing {
+    background: #ffffff !important;
+  }
+  body.mindmap-printing .app-root {
+    display: none !important;
+  }
+  body.mindmap-printing #mindmap-print-root {
+    display: block !important;
+    padding: 0;
+  }
+  body.mindmap-printing #mindmap-print-root svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 100vh;
+    margin: 0 auto;
+  }
+}

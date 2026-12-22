@@ -24,6 +24,7 @@ import {
   insertTableOfContents,
 } from '../composables/useInsert'
 import { isFullscreen, toggleFullscreen } from '../composables/useView'
+import { showMindmapEditor } from '../composables/useMindmap'
 import { openSettings, settings } from '../composables/useSettings'
 import { showToast } from '../composables/useToast'
 import { useEditorStore } from '../stores/editor'
@@ -575,6 +576,13 @@ function openPdfSettings() {
       >
         <AppIcon name="code-block" :size="15" />
         <span class="hidden sm:inline">{{ sourceMode ? '所见即所得' : '源码' }}</span>
+      </button>
+      <button
+        class="icon-btn"
+        title="思维导图（XMind 风格）"
+        @click="showMindmapEditor"
+      >
+        <AppIcon name="mindmap" :size="16" />
       </button>
       <button
         class="icon-btn"

@@ -56,6 +56,9 @@ importers:
       docx:
         specifier: ^9.18.0
         version: 9.18.0
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       katex:
         specifier: ^0.19.1
         version: 0.19.1

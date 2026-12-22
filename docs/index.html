@@ -6,7 +6,7 @@
     <title>openTypora — 所见即所得的开源 Markdown 编辑器</title>
     <meta
       name="description"
-      content="openTypora 是一款基于 Tauri 2 + Vue 3 构建的 Typora 风格所见即所得 Markdown 编辑器：即时渲染、源码模式、文档大纲、多标签页、图片粘贴与拖拽、KaTeX 数学公式、Mermaid 图表、脚注、目录、Word/HTML/PDF 导出、6 套主题、WebDAV 云同步、查找替换、更新检查与移动端响应式布局，支持 Windows / macOS / Linux。"
+      content="openTypora 是一款基于 Tauri 2 + Vue 3 构建的 Typora 风格所见即所得 Markdown 编辑器：即时渲染、源码模式、文档大纲、多标签页、图片粘贴与拖拽、KaTeX 数学公式、Mermaid 图表、脚注、目录、XMind 风格思维导图与 .xmind 文件支持、Word/HTML/PDF 导出、6 套主题、WebDAV 云同步、查找替换、更新检查与移动端响应式布局，支持 Windows / macOS / Linux。"
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="openTypora — 所见即所得的开源 Markdown 编辑器" />
@@ -83,7 +83,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16" />
               </svg>
-              下载 v0.4.0
+              下载 v0.5.0
             </a>
             <a
               class="btn btn-ghost"
@@ -250,6 +250,20 @@
           <article class="feature-card reveal">
             <div class="feature-icon">
               <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <circle cx="4.5" cy="6" r="2" />
+                <circle cx="4.5" cy="18" r="2" />
+                <circle cx="19.5" cy="6" r="2" />
+                <circle cx="19.5" cy="18" r="2" />
+                <path d="M7 7.2 9.3 10M7 16.8 9.3 14M17 7.2 14.7 10M17 16.8 14.7 14" />
+              </svg>
+            </div>
+            <h3>思维导图与 XMind</h3>
+            <p>内置 XMind 风格思维导图：支持 .xmind 文件读写、多画布、7 种布局结构、主题样式、优先级 / 进度 / 旗标等标记、备注、标签、链接、图片、附件、关系线、边界、摘要、模板、演示与专注模式，并可导出 SVG / PNG / PDF / Markdown 或与 Markdown 文档互转。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="4" width="18" height="16" rx="2.5" />
                 <path d="M12 8v5M12 16h.01M8 4h8" />
               </svg>
@@ -311,7 +325,7 @@
         <div class="section-head reveal">
           <span class="eyebrow">DOWNLOAD</span>
           <h2>下载 openTypora</h2>
-          <p>当前版本 v0.4.0，免费且开源。安装包未做代码签名，首次运行若遇系统提示请选择「仍要打开」。</p>
+          <p>当前版本 v0.5.0，免费且开源。安装包未做代码签名，首次运行若遇系统提示请选择「仍要打开」。</p>
         </div>
         <div class="download-grid">
           <article class="download-card reveal">
@@ -323,8 +337,8 @@
             <h3>Windows</h3>
             <p class="platform-desc">Windows 10 / 11 x64（需 WebView2）</p>
             <ul class="file-list">
-              <li><code>openTypora_0.4.0_x64-setup.exe</code><span>NSIS 安装器</span></li>
-              <li><code>openTypora_0.4.0_x64_en-US.msi</code><span>MSI 安装包</span></li>
+              <li><code>openTypora_0.5.0_x64-setup.exe</code><span>NSIS 安装器</span></li>
+              <li><code>openTypora_0.5.0_x64_en-US.msi</code><span>MSI 安装包</span></li>
             </ul>
             <a class="btn btn-primary btn-block" href="https://github.com/dby321/openTypora/releases/latest" target="_blank" rel="noopener">前往下载</a>
           </article>
@@ -339,9 +353,9 @@
             <h3>Linux</h3>
             <p class="platform-desc">x86_64，需要 WebKitGTK 4.1</p>
             <ul class="file-list">
-              <li><code>openTypora_0.4.0_amd64.deb</code><span>Debian / Ubuntu</span></li>
-              <li><code>openTypora_0.4.0_amd64.AppImage</code><span>通用可执行包</span></li>
-              <li><code>openTypora-0.4.0-1.x86_64.rpm</code><span>Fedora / RHEL</span></li>
+              <li><code>openTypora_0.5.0_amd64.deb</code><span>Debian / Ubuntu</span></li>
+              <li><code>openTypora_0.5.0_amd64.AppImage</code><span>通用可执行包</span></li>
+              <li><code>openTypora-0.5.0-1.x86_64.rpm</code><span>Fedora / RHEL</span></li>
             </ul>
             <a class="btn btn-primary btn-block" href="https://github.com/dby321/openTypora/releases/latest" target="_blank" rel="noopener">前往下载</a>
           </article>
@@ -355,7 +369,7 @@
             <h3>macOS</h3>
             <p class="platform-desc">Universal（Intel 与 Apple Silicon）</p>
             <ul class="file-list">
-              <li><code>openTypora_0.4.0_universal.dmg</code><span>由 GitHub Actions 自动构建，完成后在 Releases 中提供</span></li>
+              <li><code>openTypora_0.5.0_universal.dmg</code><span>由 GitHub Actions 自动构建，完成后在 Releases 中提供</span></li>
             </ul>
             <a class="btn btn-ghost btn-block" href="https://github.com/dby321/openTypora/releases/latest" target="_blank" rel="noopener">查看 Releases</a>
           </article>

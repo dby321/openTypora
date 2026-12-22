@@ -28,6 +28,12 @@ import {
   insertTableOfContents,
 } from './useInsert'
 import { isFullscreen, openNewWindow, resetZoom, toggleFullscreen, zoomIn, zoomOut } from './useView'
+import {
+  convertCurrentMarkdownToMindmap,
+  openMindmapFile,
+  openMindmapTemplate,
+  showMindmapEditor,
+} from './useMindmap'
 
 export function goToLine() {
   if (!sourceMode.value) {
@@ -80,6 +86,34 @@ export function closePalette() {
 export const commandItems: CommandItem[] = [
   { id: 'new-file',
     icon: 'file-plus', title: '新建文档', hint: 'Ctrl+N', run: () => newFile() },
+  {
+    id: 'new-mindmap',
+    icon: 'mindmap',
+    title: '新建思维导图',
+    keywords: 'mindmap xmind map 导图',
+    run: () => openMindmapTemplate('blank'),
+  },
+  {
+    id: 'open-mindmap',
+    icon: 'mindmap',
+    title: '打开 XMind 思维导图…',
+    keywords: 'xmind mindmap open 导图',
+    run: () => void openMindmapFile(),
+  },
+  {
+    id: 'md-to-mindmap',
+    icon: 'mindmap',
+    title: '将当前文档转换为思维导图',
+    keywords: 'markdown to mindmap 导图 转换',
+    run: () => convertCurrentMarkdownToMindmap(),
+  },
+  {
+    id: 'open-mindmap-editor',
+    icon: 'mindmap',
+    title: '打开思维导图编辑器',
+    keywords: 'mindmap editor 导图',
+    run: () => showMindmapEditor(),
+  },
   {
     id: 'new-window',
     icon: 'file-plus',

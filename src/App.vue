@@ -43,6 +43,8 @@ import UpdateDialog from './components/UpdateDialog.vue'
 import ToastHost from './components/ToastHost.vue'
 import MathDialog from './components/MathDialog.vue'
 import ImageLightbox from './components/ImageLightbox.vue'
+import MindMapEditor from './components/mindmap/MindMapEditor.vue'
+import { mindmapOpen } from './composables/useMindmap'
 
 const store = useEditorStore()
 if (store.tabs.length === 0) store.newTab()
@@ -95,6 +97,7 @@ function applyCustomCss() {
 watch(() => settings.customCss, applyCustomCss, { immediate: true })
 
 function onKeydown(event: KeyboardEvent) {
+  if (mindmapOpen.value) return
   if (event.key === 'Escape' && sidebarMobileOpen.value) {
     sidebarMobileOpen.value = false
     return
@@ -238,24 +241,27 @@ onUnmounted(() => {
   <div
     class="app-root flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground"
   >
-    <TabBar />
-    <Toolbar />
-    <div class="app-main relative flex min-h-0 flex-1">
-      <div
-        v-if="isMobile && sidebarMobileOpen"
-        data-print="hide"
-        class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
-        @click="sidebarMobileOpen = false"
-      ></div>
-      <Sidebar />
-      <EditorPane />
-    </div>
-    <StatusBar />
-    <SettingsModal />
-    <CommandPalette />
-    <UpdateDialog />
-    <MathDialog />
-    <ImageLightbox />
+    <MindMapEditor v-if="mindmapOpen" />
+    <template v-else>
+      <TabBar />
+      <Toolbar />
+      <div class="app-main relative flex min-h-0 flex-1">
+        <div
+          v-if="isMobile && sidebarMobileOpen"
+          data-print="hide"
+          class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm"
+          @click="sidebarMobileOpen = false"
+        ></div>
+        <Sidebar />
+        <EditorPane />
+      </div>
+      <StatusBar />
+      <SettingsModal />
+      <CommandPalette />
+      <UpdateDialog />
+      <MathDialog />
+      <ImageLightbox />
+    </template>
     <ToastHost />
   </div>
 </template>

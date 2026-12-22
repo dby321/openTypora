@@ -29,6 +29,44 @@ fn save_markdown(path: String, content: String) -> Result<(), String> {
     std::fs::write(path, content).map_err(|e| format!("保存文件失败：{e}"))
 }
 
+/// Read an arbitrary binary file (e.g. .xmind archive) as base64.
+#[command]
+fn read_binary_base64(path: String) -> Result<String, String> {
+    let bytes = std::fs::read(&path).map_err(|e| format!("读取文件失败：{e}"))?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+}
+
+/// Open a local file or folder with the system default application.
+#[command]
+fn open_path(path: String) -> Result<(), String> {
+    let target = Path::new(&path);
+    if !target.exists() {
+        return Err("路径不存在".into());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", &path])
+            .spawn()
+            .map_err(|e| format!("打开文件失败：{e}"))?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(target)
+            .spawn()
+            .map_err(|e| format!("打开文件失败：{e}"))?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(target)
+            .spawn()
+            .map_err(|e| format!("打开文件失败：{e}"))?;
+    }
+    Ok(())
+}
+
 /// Write base64-encoded binary data (e.g. .docx export) to an absolute path.
 #[command]
 fn save_binary(path: String, data_base64: String) -> Result<(), String> {
@@ -50,6 +88,8 @@ pub fn run() {
             open_markdown,
             save_markdown,
             save_binary,
+            read_binary_base64,
+            open_path,
             workspace::list_workspace,
             workspace::create_markdown_file,
             attachments::save_attachment,
