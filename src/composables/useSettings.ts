@@ -40,8 +40,15 @@ export interface Settings {
   autoSave: boolean
   autoSaveInterval: number
   spellcheck: boolean
+  smartPunctuation: boolean
+  autoPair: boolean
+  emojiShortcodes: boolean
+  sourceLineNumbers: boolean
+  sourceWrap: boolean
+  readOnly: boolean
   restoreSession: boolean
   autoCheckUpdate: boolean
+  customCss: string
   pdf: PdfSettings
   sync: SyncSettings
 }
@@ -80,8 +87,15 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSave: true,
   autoSaveInterval: 30,
   spellcheck: false,
+  smartPunctuation: true,
+  autoPair: true,
+  emojiShortcodes: true,
+  sourceLineNumbers: true,
+  sourceWrap: false,
+  readOnly: false,
   restoreSession: true,
   autoCheckUpdate: true,
+  customCss: '',
   pdf: { ...DEFAULT_PDF },
   sync: { ...DEFAULT_SYNC },
 }
@@ -160,8 +174,15 @@ function loadSettings(): Settings {
       autoSave: asBoolean(data.autoSave, defaults.autoSave),
       autoSaveInterval: clampNumber(data.autoSaveInterval, defaults.autoSaveInterval, 5, 600),
       spellcheck: asBoolean(data.spellcheck, defaults.spellcheck),
+      smartPunctuation: asBoolean(data.smartPunctuation, defaults.smartPunctuation),
+      autoPair: asBoolean(data.autoPair, defaults.autoPair),
+      emojiShortcodes: asBoolean(data.emojiShortcodes, defaults.emojiShortcodes),
+      sourceLineNumbers: asBoolean(data.sourceLineNumbers, defaults.sourceLineNumbers),
+      sourceWrap: asBoolean(data.sourceWrap, defaults.sourceWrap),
+      readOnly: asBoolean(data.readOnly, defaults.readOnly),
       restoreSession: asBoolean(data.restoreSession, defaults.restoreSession),
       autoCheckUpdate: asBoolean(data.autoCheckUpdate, defaults.autoCheckUpdate),
+      customCss: typeof data.customCss === 'string' ? data.customCss : '',
       pdf: {
         pageSize: asPdfPageSize(pdfData.pageSize),
         orientation: asPdfOrientation(pdfData.orientation),

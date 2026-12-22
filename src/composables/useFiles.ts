@@ -34,9 +34,11 @@ async function loadPath(path: string) {
 
 export async function openFile() {
   if (!isTauri()) return
-  const path = await open({ filters: MD_FILTERS, multiple: false })
-  if (typeof path !== 'string') return
-  await loadPath(path)
+  const chosen = await open({ filters: MD_FILTERS, multiple: true })
+  const paths = Array.isArray(chosen) ? chosen : typeof chosen === 'string' ? [chosen] : []
+  for (const path of paths) {
+    await loadPath(path)
+  }
 }
 
 export async function openPath(path: string) {

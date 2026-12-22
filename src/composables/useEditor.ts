@@ -3,6 +3,8 @@ import { Editor, mergeAttributes } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import Image from '@tiptap/extension-image'
+import Highlight from '@tiptap/extension-highlight'
+import { createLowlight, common } from 'lowlight'
 import { Placeholder, CharacterCount, Focus } from '@tiptap/extensions'
 import { TableKit } from '@tiptap/extension-table'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
@@ -11,6 +13,16 @@ import { useEditorStore } from '../stores/editor'
 import { settings } from './useSettings'
 import { showToast } from './useToast'
 import { SearchHighlight } from '../extensions/searchHighlight'
+import { MathInline, MathBlock } from '../extensions/math'
+import { CodeBlockWithMermaid, MermaidBlock } from '../extensions/mermaid'
+import { TocBlock } from '../extensions/toc'
+import { FrontMatter } from '../extensions/frontMatter'
+import { FootnoteReference, FootnoteDefinition } from '../extensions/footnotes'
+import { CustomSubscript, CustomSuperscript } from '../extensions/subSuperscript'
+import { SmartTyping } from '../extensions/typing'
+import { EmojiShortcode } from '../extensions/emoji'
+
+const lowlight = createLowlight(common)
 
 /** Shared Tiptap editor instance (single editor, one active document at a time). */
 export const editorRef = shallowRef<Editor | null>(null)
@@ -18,6 +30,20 @@ export const editorRef = shallowRef<Editor | null>(null)
 /** 源码模式状态与源码文本。 */
 export const sourceMode = ref(false)
 export const sourceText = ref('')
+
+/** 图片预览灯箱状态。 */
+export const previewImageSrc = ref<string | null>(null)
+export const previewImageAlt = ref('')
+
+export function openImagePreview(src: string, alt = '') {
+  previewImageSrc.value = src
+  previewImageAlt.value = alt
+}
+
+export function closeImagePreview() {
+  previewImageSrc.value = null
+  previewImageAlt.value = ''
+}
 
 let initialized = false
 
@@ -110,11 +136,10 @@ function fileToBase64(file: File): Promise<string> {
   })
 }
 
-async function insertPastedImages(files: File[]) {
-  const editor = editorRef.value
-  if (!editor) return
+async function saveImageFiles(files: File[]): Promise<Array<{ src: string; alt: string }>> {
   const tab = useEditorStore().activeTab
   const dir = baseDirOf(tab?.path ?? null)
+  const saved: Array<{ src: string; alt: string }> = []
   for (const file of files) {
     try {
       const ext = mimeToExt(file.type)
@@ -132,10 +157,25 @@ async function insertPastedImages(files: File[]) {
         src = `data:${file.type || 'image/png'};base64,${base64}`
       }
       const alt = file.name && !/^image\./i.test(file.name) ? file.name.replace(/\.[^.]+$/, '') : ''
-      editorRef.value?.chain().focus().setImage({ src, alt }).run()
+      saved.push({ src, alt })
     } catch (err) {
-      showToast(`粘贴图片失败：${typeof err === 'string' ? err : String(err)}`, 'error')
+      showToast(`图片保存失败：${typeof err === 'string' ? err : String(err)}`, 'error')
     }
+  }
+  return saved
+}
+
+async function insertPastedImages(files: File[], position?: number) {
+  const editor = editorRef.value
+  if (!editor) return
+  const saved = await saveImageFiles(files)
+  if (saved.length === 0) return
+  if (position !== undefined) {
+    const pos = Math.max(1, Math.min(position, editor.state.doc.content.size))
+    editor.commands.setTextSelection(pos)
+  }
+  for (const image of saved) {
+    editorRef.value?.chain().focus().setImage(image).run()
   }
 }
 
@@ -167,16 +207,36 @@ export function initEditor() {
   const editor = new Editor({
     extensions: [
       StarterKit.configure({
+        codeBlock: false,
+        trailingNode: { node: 'paragraph' },
         link: { openOnClick: false, autolink: true },
       }),
+      CodeBlockWithMermaid.configure({
+        lowlight,
+        enableTabIndentation: true,
+        tabSize: 2,
+        HTMLAttributes: { class: 'code-block' },
+      }),
+      Highlight.configure({ multicolor: false }),
+      CustomSubscript,
+      CustomSuperscript,
       LocalImage.configure({ allowBase64: true }),
-      TableKit.configure({ table: { resizable: false } }),
+      TableKit.configure({ table: { resizable: true } }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Focus.configure({ className: 'has-focus', mode: 'shallowest' }),
       SearchHighlight,
+      MathInline,
+      MathBlock,
+      MermaidBlock,
+      TocBlock,
+      FrontMatter,
+      FootnoteReference,
+      FootnoteDefinition,
+      SmartTyping,
+      EmojiShortcode,
       Placeholder.configure({
-        placeholder: '开始输入……支持 Markdown 快捷语法（# 标题、**粗体**、- 列表、> 引用）',
+        placeholder: '开始输入……支持 Markdown 快捷语法（# 标题、**粗体**、- 列表、> 引用、$公式$、==高亮==）',
       }),
       CharacterCount,
       Markdown.configure({
@@ -186,6 +246,7 @@ export function initEditor() {
     ],
     content: '',
     contentType: 'markdown',
+    editable: !settings.readOnly,
     editorProps: {
       attributes: {
         class: 'tiptap-prose focus:outline-none',
@@ -193,6 +254,12 @@ export function initEditor() {
       },
       handleClick(_view, _pos, event) {
         const target = event.target as HTMLElement | null
+        const image = target?.closest('img') as HTMLImageElement | null
+        if (image && event.detail >= 2) {
+          event.preventDefault()
+          openImagePreview(image.currentSrc || image.src, image.alt)
+          return true
+        }
         const anchor = target?.closest('a')
         if (!anchor) return false
         event.preventDefault()
@@ -213,6 +280,17 @@ export function initEditor() {
         void insertPastedImages(files)
         return true
       },
+      handleDrop(view, event, _slice, moved) {
+        if (moved) return false
+        const files = Array.from(event.dataTransfer?.files ?? []).filter((file) =>
+          file.type.startsWith('image/'),
+        )
+        if (files.length === 0) return false
+        event.preventDefault()
+        const coords = view.posAtCoords({ left: event.clientX, top: event.clientY })
+        void insertPastedImages(files, coords?.pos)
+        return true
+      },
     },
     onUpdate: () => {
       const tab = store.activeTab
@@ -229,6 +307,13 @@ export function initEditor() {
     () => settings.spellcheck,
     (enabled) => {
       editorRef.value?.view.dom.setAttribute('spellcheck', enabled ? 'true' : 'false')
+    },
+  )
+
+  watch(
+    () => settings.readOnly,
+    (readOnly) => {
+      editorRef.value?.setEditable(!readOnly)
     },
   )
 

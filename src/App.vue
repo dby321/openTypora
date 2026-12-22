@@ -18,8 +18,9 @@ import {
   setWindowTitle,
 } from './composables/useFiles'
 import { bindSearch, openFind } from './composables/useSearch'
-import { openPalette } from './composables/useCommands'
+import { goToLine, openPalette } from './composables/useCommands'
 import { initWorkspace, sidebarMobileOpen } from './composables/useWorkspace'
+import { initViewState, openNewWindow, resetZoom, toggleFullscreen, zoomIn, zoomOut } from './composables/useView'
 import { isMobile } from './composables/useResponsive'
 import {
   clearDrafts,
@@ -40,6 +41,8 @@ import SettingsModal from './components/SettingsModal.vue'
 import CommandPalette from './components/CommandPalette.vue'
 import UpdateDialog from './components/UpdateDialog.vue'
 import ToastHost from './components/ToastHost.vue'
+import MathDialog from './components/MathDialog.vue'
+import ImageLightbox from './components/ImageLightbox.vue'
 
 const store = useEditorStore()
 if (store.tabs.length === 0) store.newTab()
@@ -79,13 +82,49 @@ watch(isMobile, (mobile) => {
   if (!mobile) sidebarMobileOpen.value = false
 })
 
+function applyCustomCss() {
+  let style = document.getElementById('opentypora-custom-css') as HTMLStyleElement | null
+  if (!style) {
+    style = document.createElement('style')
+    style.id = 'opentypora-custom-css'
+    document.head.appendChild(style)
+  }
+  style.textContent = settings.customCss || ''
+}
+
+watch(() => settings.customCss, applyCustomCss, { immediate: true })
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && sidebarMobileOpen.value) {
     sidebarMobileOpen.value = false
     return
   }
+  if (event.key === 'F11') {
+    event.preventDefault()
+    void toggleFullscreen()
+    return
+  }
   if (!(event.ctrlKey || event.metaKey)) return
+  if (event.key === '=' || event.key === '+') {
+    event.preventDefault()
+    void zoomIn()
+    return
+  }
+  if (event.key === '-') {
+    event.preventDefault()
+    void zoomOut()
+    return
+  }
+  if (event.key === '0') {
+    event.preventDefault()
+    void resetZoom()
+    return
+  }
   switch (event.key.toLowerCase()) {
+    case 'g':
+      event.preventDefault()
+      goToLine()
+      break
     case 's':
       event.preventDefault()
       if (event.shiftKey) saveFileAs()
@@ -97,7 +136,8 @@ function onKeydown(event: KeyboardEvent) {
       break
     case 'n':
       event.preventDefault()
-      newFile()
+      if (event.shiftKey) openNewWindow()
+      else newFile()
       break
     case 'w':
       event.preventDefault()
@@ -175,6 +215,7 @@ onMounted(async () => {
     store.closeTab(initialTab.id)
   }
   setWindowTitle(store.activeTab?.title ?? '未命名.md')
+  void initViewState()
   autoCheckUpdateOnStartup()
 
   if (isTauri() && settings.sync.autoSync && isSyncConfigured.value) {
@@ -213,6 +254,8 @@ onUnmounted(() => {
     <SettingsModal />
     <CommandPalette />
     <UpdateDialog />
+    <MathDialog />
+    <ImageLightbox />
     <ToastHost />
   </div>
 </template>

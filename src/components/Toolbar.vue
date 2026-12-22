@@ -6,14 +6,54 @@ import { editorRef, sourceMode, toPosixPath, toggleSourceMode } from '../composa
 import { openFile, saveFile, saveFileAs } from '../composables/useFiles'
 import { isDark, toggleTheme } from '../composables/useTheme'
 import { openFind } from '../composables/useSearch'
-import { exportHtml, exportPdf } from '../composables/useExport'
-import { openSettings } from '../composables/useSettings'
+import {
+  copyHtml,
+  copyMarkdown,
+  exportHtml,
+  exportHtmlPlain,
+  exportMarkdown,
+  exportPdf,
+  exportPlainText,
+} from '../composables/useExport'
+import { exportDocx } from '../composables/useDocxExport'
+import {
+  insertBlockMath,
+  insertFootnote,
+  insertInlineMath,
+  insertMermaidDiagram,
+  insertTableOfContents,
+} from '../composables/useInsert'
+import { isFullscreen, toggleFullscreen } from '../composables/useView'
+import { openSettings, settings } from '../composables/useSettings'
 import { showToast } from '../composables/useToast'
 import { useEditorStore } from '../stores/editor'
 import AppIcon from './AppIcon.vue'
 
 const IMAGE_FILTERS = [
   { name: '图片', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'] },
+]
+
+const CODE_LANGUAGES: Array<{ value: string; label: string }> = [
+  { value: 'plaintext', label: '纯文本' },
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'typescript', label: 'TypeScript' },
+  { value: 'html', label: 'HTML' },
+  { value: 'css', label: 'CSS' },
+  { value: 'json', label: 'JSON' },
+  { value: 'python', label: 'Python' },
+  { value: 'bash', label: 'Bash' },
+  { value: 'shell', label: 'Shell' },
+  { value: 'sql', label: 'SQL' },
+  { value: 'java', label: 'Java' },
+  { value: 'c', label: 'C' },
+  { value: 'cpp', label: 'C++' },
+  { value: 'csharp', label: 'C#' },
+  { value: 'go', label: 'Go' },
+  { value: 'rust', label: 'Rust' },
+  { value: 'yaml', label: 'YAML' },
+  { value: 'markdown', label: 'Markdown' },
+  { value: 'xml', label: 'XML' },
+  { value: 'diff', label: 'Diff' },
 ]
 
 const tick = ref(0)
@@ -45,6 +85,10 @@ function active(name: string, args?: Record<string, unknown>): boolean {
 function run(action: (editor: NonNullable<typeof editorRef.value>) => void) {
   const editor = editorRef.value
   if (!editor) return
+  if (settings.readOnly) {
+    showToast('当前为只读模式', 'info')
+    return
+  }
   action(editor)
   tick.value++
 }
@@ -52,6 +96,10 @@ function run(action: (editor: NonNullable<typeof editorRef.value>) => void) {
 function setLink() {
   const editor = editorRef.value
   if (!editor) return
+  if (settings.readOnly) {
+    showToast('当前为只读模式', 'info')
+    return
+  }
   const previous = editor.getAttributes('link').href as string | undefined
   const href = window.prompt('输入链接地址', previous ?? 'https://')
   if (href === null) return
@@ -78,6 +126,31 @@ function onHeadingChange(event: Event) {
   })
 }
 
+function codeLanguageValue(): string {
+  void tick.value
+  const language = editorRef.value?.getAttributes('codeBlock').language
+  return typeof language === 'string' ? language : ''
+}
+
+function onCodeLanguageChange(event: Event) {
+  const language = (event.target as HTMLSelectElement).value
+  run((editor) => {
+    editor.chain().focus().updateAttributes('codeBlock', { language: language || null }).run()
+  })
+}
+
+async function copyCodeBlock() {
+  const editor = editorRef.value
+  if (!editor) return
+  const text = editor.state.selection.$from.parent.textContent
+  try {
+    await navigator.clipboard.writeText(text)
+    showToast('已复制代码块', 'success')
+  } catch {
+    showToast('复制失败', 'error')
+  }
+}
+
 const showImageDialog = ref(false)
 const imageSrc = ref('')
 const imageAlt = ref('')
@@ -98,6 +171,10 @@ function insertImage(src: string, alt: string) {
   const editor = editorRef.value
   const value = src.trim()
   if (!editor || !value) return
+  if (settings.readOnly) {
+    showToast('当前为只读模式', 'info')
+    return
+  }
   editor.chain().focus().setImage({ src: value, alt: alt.trim() }).run()
   tick.value++
   closeImageDialog()
@@ -163,6 +240,36 @@ async function runExportPdf() {
   await exportPdf()
 }
 
+async function runExportHtmlPlain() {
+  showExportMenu.value = false
+  await exportHtmlPlain()
+}
+
+async function runExportMarkdown() {
+  showExportMenu.value = false
+  await exportMarkdown()
+}
+
+async function runExportDocx() {
+  showExportMenu.value = false
+  await exportDocx()
+}
+
+async function runExportPlainText() {
+  showExportMenu.value = false
+  await exportPlainText()
+}
+
+async function runCopyMarkdown() {
+  showExportMenu.value = false
+  await copyMarkdown()
+}
+
+async function runCopyHtml() {
+  showExportMenu.value = false
+  await copyHtml()
+}
+
 function openPdfSettings() {
   showExportMenu.value = false
   openSettings('pdf')
@@ -222,6 +329,38 @@ function openPdfSettings() {
           @click="run((e) => e.chain().focus().toggleCode().run())"
         >
           <AppIcon name="code" :size="15" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('underline') }"
+          title="下划线 (Ctrl+U)"
+          @click="run((e) => e.chain().focus().toggleUnderline().run())"
+        >
+          <AppIcon name="underline" :size="15" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('highlight') }"
+          title="高亮 (==文字==)"
+          @click="run((e) => e.chain().focus().toggleHighlight().run())"
+        >
+          <AppIcon name="highlight" :size="15" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('superscript') }"
+          title="上标 (^文字^)"
+          @click="run((e) => e.chain().focus().toggleSuperscript().run())"
+        >
+          <AppIcon name="superscript" :size="15" />
+        </button>
+        <button
+          class="icon-btn"
+          :class="{ 'tool-btn-active': active('subscript') }"
+          title="下标 (~文字~)"
+          @click="run((e) => e.chain().focus().toggleSubscript().run())"
+        >
+          <AppIcon name="subscript" :size="15" />
         </button>
       </div>
 
@@ -292,6 +431,30 @@ function openPdfSettings() {
         </button>
       </div>
 
+      <div v-if="active('codeBlock')" class="relative flex items-center">
+        <select
+          class="tool-select"
+          :value="codeLanguageValue()"
+          title="代码语言"
+          aria-label="代码语言"
+          @change="onCodeLanguageChange"
+        >
+          <option value="">自动 / 无语言</option>
+          <option
+            v-if="codeLanguageValue() && !CODE_LANGUAGES.some((l) => l.value === codeLanguageValue())"
+            :value="codeLanguageValue()"
+          >
+            {{ codeLanguageValue() }}
+          </option>
+          <option v-for="lang in CODE_LANGUAGES" :key="lang.value" :value="lang.value">
+            {{ lang.label }}
+          </option>
+        </select>
+        <button class="icon-btn" title="复制代码块内容" @click="copyCodeBlock">
+          <AppIcon name="copy" :size="14" />
+        </button>
+      </div>
+
       <span class="toolbar-sep"></span>
 
       <div class="toolbar-group">
@@ -321,8 +484,23 @@ function openPdfSettings() {
         >
           <AppIcon name="table" :size="16" />
         </button>
-        <button class="icon-btn" title="插入图片（也支持直接粘贴图片）" @click="openImageDialog">
+        <button class="icon-btn" title="插入图片（也支持粘贴与拖拽图片）" @click="openImageDialog">
           <AppIcon name="image" :size="16" />
+        </button>
+        <button class="icon-btn" title="插入行内公式 ($...$)" @click="insertInlineMath">
+          <AppIcon name="math" :size="16" />
+        </button>
+        <button class="icon-btn" title="插入公式块 ($$...$$)" @click="insertBlockMath">
+          <AppIcon name="formula-block" :size="16" />
+        </button>
+        <button class="icon-btn" title="插入 Mermaid 图表" @click="insertMermaidDiagram">
+          <AppIcon name="diagram" :size="16" />
+        </button>
+        <button class="icon-btn" title="插入目录 (TOC)" @click="insertTableOfContents">
+          <AppIcon name="toc" :size="16" />
+        </button>
+        <button class="icon-btn" title="插入脚注" @click="insertFootnote">
+          <AppIcon name="footnote" :size="16" />
         </button>
       </div>
     </template>
@@ -352,15 +530,40 @@ function openPdfSettings() {
         >
           <button type="button" class="export-menu-item" @click="runExportHtml">
             <AppIcon name="file" :size="15" />
-            <span>导出为 HTML…</span>
+            <span>导出为 HTML（带样式）…</span>
+          </button>
+          <button type="button" class="export-menu-item" @click="runExportHtmlPlain">
+            <AppIcon name="file" :size="15" />
+            <span>导出为 HTML（无样式）…</span>
+          </button>
+          <button type="button" class="export-menu-item" @click="runExportDocx">
+            <AppIcon name="file" :size="15" />
+            <span>导出为 Word (.docx)…</span>
           </button>
           <button type="button" class="export-menu-item" @click="runExportPdf">
             <AppIcon name="download" :size="15" />
             <span>导出为 PDF / 打印</span>
           </button>
+          <button type="button" class="export-menu-item" @click="runExportMarkdown">
+            <AppIcon name="file" :size="15" />
+            <span>导出为 Markdown…</span>
+          </button>
+          <button type="button" class="export-menu-item" @click="runExportPlainText">
+            <AppIcon name="file" :size="15" />
+            <span>导出为纯文本…</span>
+          </button>
           <button type="button" class="export-menu-item" @click="openPdfSettings">
             <AppIcon name="settings" :size="15" />
             <span>PDF 导出设置…</span>
+          </button>
+          <div class="my-1 border-t border-border"></div>
+          <button type="button" class="export-menu-item" @click="runCopyMarkdown">
+            <AppIcon name="copy" :size="15" />
+            <span>复制为 Markdown</span>
+          </button>
+          <button type="button" class="export-menu-item" @click="runCopyHtml">
+            <AppIcon name="copy" :size="15" />
+            <span>复制为 HTML</span>
           </button>
         </div>
       </div>
@@ -372,6 +575,13 @@ function openPdfSettings() {
       >
         <AppIcon name="code-block" :size="15" />
         <span class="hidden sm:inline">{{ sourceMode ? '所见即所得' : '源码' }}</span>
+      </button>
+      <button
+        class="icon-btn"
+        :title="isFullscreen ? '退出全屏 (F11)' : '进入全屏 (F11)'"
+        @click="toggleFullscreen"
+      >
+        <AppIcon name="fullscreen" :size="16" />
       </button>
       <button
         class="icon-btn"

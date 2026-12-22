@@ -149,6 +149,9 @@ const shortcuts = [
   { label: '查找替换', keys: 'Ctrl+H' },
   { label: '快速打开', keys: 'Ctrl+P' },
   { label: '命令面板', keys: 'Ctrl+Shift+P' },
+  { label: '跳转到行（源码模式）', keys: 'Ctrl+G' },
+  { label: '进入全屏', keys: 'F11' },
+  { label: '放大 / 缩小 / 重置缩放', keys: 'Ctrl+= / Ctrl+- / Ctrl+0' },
   { label: '打开设置', keys: 'Ctrl+,' },
 ]
 
@@ -379,14 +382,66 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             </label>
             <label class="toggle-row">
               <span>
+                <span class="block text-sm">智能标点</span>
+                <span class="block text-xs text-muted">自动将引号、-- 与 ... 转换为弯引号、破折号和省略号</span>
+              </span>
+              <ToggleSwitch v-model="settings.smartPunctuation" />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <span class="block text-sm">自动配对括号与引号</span>
+                <span class="block text-xs text-muted">输入 (、[、{、引号等时自动补全闭合符号，再次输入闭合符号可跳过</span>
+              </span>
+              <ToggleSwitch v-model="settings.autoPair" />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <span class="block text-sm">Emoji 短代码</span>
+                <span class="block text-xs text-muted">输入 :smile: 等短代码后自动转换为对应 Emoji</span>
+              </span>
+              <ToggleSwitch v-model="settings.emojiShortcodes" />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <span class="block text-sm">源码模式显示行号</span>
+                <span class="block text-xs text-muted">在 Markdown 源码模式左侧显示行号（关闭自动换行时生效）</span>
+              </span>
+              <ToggleSwitch v-model="settings.sourceLineNumbers" />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <span class="block text-sm">源码模式自动换行</span>
+                <span class="block text-xs text-muted">长行在源码模式下自动折行显示</span>
+              </span>
+              <ToggleSwitch v-model="settings.sourceWrap" />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <span class="block text-sm">只读模式</span>
+                <span class="block text-xs text-muted">锁定编辑区，仅可浏览与复制内容</span>
+              </span>
+              <ToggleSwitch v-model="settings.readOnly" />
+            </label>
+            <label class="toggle-row">
+              <span>
                 <span class="block text-sm">启动时恢复上次打开的文档</span>
                 <span class="block text-xs text-muted">重新打开上次退出时保留的标签页</span>
               </span>
               <ToggleSwitch v-model="settings.restoreSession" />
             </label>
+            <div>
+              <label class="field-label" for="custom-css-input">自定义 CSS</label>
+              <textarea
+                id="custom-css-input"
+                v-model="settings.customCss"
+                class="input-base mt-1.5 min-h-[90px] resize-y font-mono text-xs"
+                spellcheck="false"
+                placeholder="/* 例如：*/.tiptap-prose { letter-spacing: 0.02em; }"
+              ></textarea>
+              <p class="mt-1.5 text-[11px] text-muted">样式会实时应用到编辑器界面，并随设置保存在本机。</p>
+            </div>
             <p class="rounded-md border border-border bg-panel px-3 py-2 text-[11px] leading-relaxed text-muted">
-              小提示：编辑器支持 Markdown 表格与任务列表；图片可以直接粘贴到文档中，已保存的文档会把图片存入同级的
-              assets 目录。
+              小提示：编辑器支持表格编辑、任务列表、KaTeX 数学公式、Mermaid 图表、脚注与 [toc] 目录；图片可以直接粘贴或拖拽到文档中，已保存的文档会把图片存入同级的 assets 目录。
             </p>
           </section>
 

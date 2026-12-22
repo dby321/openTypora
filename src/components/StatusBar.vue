@@ -9,16 +9,26 @@ import AppIcon from './AppIcon.vue'
 
 const store = useEditorStore()
 const tick = ref(0)
+const caretTick = ref(0)
 let bound: ((...args: unknown[]) => void) | null = null
+const onCaret = () => {
+  caretTick.value++
+}
 
 onMounted(() => {
   bound = () => {
     tick.value++
   }
   editorRef.value?.on('transaction', bound)
+  window.addEventListener('opentypora-caret', onCaret)
+  window.addEventListener('keyup', onCaret)
+  document.addEventListener('selectionchange', onCaret)
 })
 onUnmounted(() => {
   if (bound) editorRef.value?.off('transaction', bound)
+  window.removeEventListener('opentypora-caret', onCaret)
+  window.removeEventListener('keyup', onCaret)
+  document.removeEventListener('selectionchange', onCaret)
 })
 
 const characters = computed(() => {
@@ -44,6 +54,42 @@ const readingMinutes = computed(() => {
   if (!text) return 0
   const count = Array.from(text.replace(/\s+/g, '')).length
   return Math.max(1, Math.ceil(count / 400))
+})
+
+const sourceCaret = computed(() => {
+  void caretTick.value
+  if (!sourceMode.value) return null
+  const textarea = document.getElementById('source-editor') as HTMLTextAreaElement | null
+  const pos = textarea?.selectionStart ?? 0
+  const before = sourceText.value.slice(0, pos)
+  const line = before.split('\n').length
+  const col = pos - before.lastIndexOf('\n')
+  return { line, col }
+})
+
+const selectionCount = computed(() => {
+  void tick.value
+  void caretTick.value
+  if (sourceMode.value) {
+    const textarea = document.getElementById('source-editor') as HTMLTextAreaElement | null
+    if (!textarea || textarea.selectionStart === textarea.selectionEnd) return null
+    const text = sourceText.value.slice(textarea.selectionStart, textarea.selectionEnd)
+    const trimmed = text.trim()
+    return {
+      words: trimmed ? trimmed.split(/\s+/).length : 0,
+      chars: Array.from(text.replace(/\s+/g, '')).length,
+    }
+  }
+  const editor = editorRef.value
+  if (!editor) return null
+  const { from, to, empty } = editor.state.selection
+  if (empty || from === to) return null
+  const text = editor.state.doc.textBetween(from, to, ' ')
+  const trimmed = text.trim()
+  return {
+    words: trimmed ? trimmed.split(/\s+/).length : 0,
+    chars: Array.from(text.replace(/\s+/g, '')).length,
+  }
 })
 const tab = computed(() => store.activeTab)
 const syncDotColor = computed(() => {
@@ -91,6 +137,10 @@ const syncDotColor = computed(() => {
         <AppIcon name="type" :size="11" />
         打字机
       </span>
+      <span v-if="settings.readOnly" class="mode-chip">
+        <AppIcon name="lock" :size="11" />
+        只读
+      </span>
     </div>
     <div class="flex shrink-0 items-center gap-1.5 md:gap-2">
       <button
@@ -108,6 +158,12 @@ const syncDotColor = computed(() => {
       <span v-if="readingMinutes > 0" class="hidden items-center gap-1 sm:flex">
         <AppIcon name="clock" :size="12" />
         {{ readingMinutes }} 分钟
+      </span>
+      <span v-if="selectionCount" class="hidden sm:inline">
+        已选 {{ selectionCount.words }} 词 / {{ selectionCount.chars }} 字符
+      </span>
+      <span v-if="sourceCaret" class="hidden sm:inline">
+        行 {{ sourceCaret.line }}，列 {{ sourceCaret.col }}
       </span>
       <span>{{ words }} 词</span>
       <span>{{ characters }} 字符</span>

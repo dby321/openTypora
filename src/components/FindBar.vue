@@ -12,8 +12,12 @@ import {
   replaceText,
   searchCaseSensitive,
   searchQuery,
+  searchUseRegex,
+  searchWholeWord,
   showReplace,
   toggleCaseSensitive,
+  toggleUseRegex,
+  toggleWholeWord,
 } from '../composables/useSearch'
 import AppIcon from './AppIcon.vue'
 
@@ -83,6 +87,24 @@ function onReplaceKeydown(event: KeyboardEvent) {
         @click="toggleCaseSensitive"
       >
         Aa
+      </button>
+      <button
+        type="button"
+        class="find-icon-btn"
+        :class="{ 'find-icon-btn-active': searchWholeWord }"
+        title="全词匹配"
+        @click="toggleWholeWord"
+      >
+        全词
+      </button>
+      <button
+        type="button"
+        class="find-icon-btn"
+        :class="{ 'find-icon-btn-active': searchUseRegex }"
+        title="使用正则表达式"
+        @click="toggleUseRegex"
+      >
+        .*
       </button>
       <button
         type="button"

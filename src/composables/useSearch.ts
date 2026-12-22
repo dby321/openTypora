@@ -2,7 +2,12 @@ import { computed, nextTick, ref, watch } from 'vue'
 import type { Transaction } from '@tiptap/pm/state'
 import { TextSelection } from '@tiptap/pm/state'
 import { editorRef, onSourceInput, sourceMode, sourceText } from './useEditor'
-import { findMatchesInDoc, searchPluginKey, type SearchMatch } from '../extensions/searchHighlight'
+import {
+  findMatchesInDoc,
+  findTextRanges,
+  searchPluginKey,
+  type SearchMatch,
+} from '../extensions/searchHighlight'
 import { showToast } from './useToast'
 
 export const findOpen = ref(false)
@@ -10,6 +15,8 @@ export const showReplace = ref(false)
 export const searchQuery = ref('')
 export const replaceText = ref('')
 export const searchCaseSensitive = ref(false)
+export const searchWholeWord = ref(false)
+export const searchUseRegex = ref(false)
 export const searchMatches = ref<SearchMatch[]>([])
 export const searchCurrent = ref(0)
 
@@ -21,21 +28,23 @@ export const currentDisplay = computed(() =>
 function collectSourceMatches(): SearchMatch[] {
   const query = searchQuery.value
   if (!query) return []
-  const haystack = searchCaseSensitive.value ? sourceText.value : sourceText.value.toLowerCase()
-  const needle = searchCaseSensitive.value ? query : query.toLowerCase()
-  const matches: SearchMatch[] = []
-  let index = haystack.indexOf(needle)
-  while (index !== -1) {
-    matches.push({ from: index, to: index + needle.length })
-    index = haystack.indexOf(needle, index + Math.max(needle.length, 1))
-  }
-  return matches
+  return findTextRanges(sourceText.value, query, {
+    caseSensitive: searchCaseSensitive.value,
+    wholeWord: searchWholeWord.value,
+    useRegex: searchUseRegex.value,
+  })
 }
 
 function collectEditorMatches(): SearchMatch[] {
   const editor = editorRef.value
   if (!editor) return []
-  return findMatchesInDoc(editor.state.doc, searchQuery.value, searchCaseSensitive.value)
+  return findMatchesInDoc(
+    editor.state.doc,
+    searchQuery.value,
+    searchCaseSensitive.value,
+    searchWholeWord.value,
+    searchUseRegex.value,
+  )
 }
 
 function dispatchEditorHighlight() {
@@ -47,6 +56,8 @@ function dispatchEditorHighlight() {
   const tr = editor.state.tr.setMeta(searchPluginKey, {
     query,
     caseSensitive: searchCaseSensitive.value,
+    wholeWord: searchWholeWord.value,
+    useRegex: searchUseRegex.value,
     index: active ? searchCurrent.value : 0,
     matches,
   })
@@ -134,6 +145,16 @@ export function toggleCaseSensitive() {
   searchCurrent.value = 0
 }
 
+export function toggleWholeWord() {
+  searchWholeWord.value = !searchWholeWord.value
+  searchCurrent.value = 0
+}
+
+export function toggleUseRegex() {
+  searchUseRegex.value = !searchUseRegex.value
+  searchCurrent.value = 0
+}
+
 export function findNext() {
   if (searchMatches.value.length === 0) recompute()
   if (searchMatches.value.length === 0) return
@@ -210,7 +231,7 @@ export function bindSearch() {
   editorRef.value?.on('transaction', onTransaction)
 }
 
-watch([searchQuery, searchCaseSensitive], () => {
+watch([searchQuery, searchCaseSensitive, searchWholeWord, searchUseRegex], () => {
   if (findOpen.value) {
     searchCurrent.value = 0
     recompute(true)

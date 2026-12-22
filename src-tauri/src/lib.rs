@@ -5,6 +5,7 @@ mod workspace;
 
 use std::path::Path;
 
+use base64::Engine;
 use tauri::command;
 
 /// Read a Markdown file from an absolute path chosen by the user.
@@ -28,6 +29,19 @@ fn save_markdown(path: String, content: String) -> Result<(), String> {
     std::fs::write(path, content).map_err(|e| format!("保存文件失败：{e}"))
 }
 
+/// Write base64-encoded binary data (e.g. .docx export) to an absolute path.
+#[command]
+fn save_binary(path: String, data_base64: String) -> Result<(), String> {
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data_base64.as_bytes())
+        .map_err(|e| format!("解码二进制数据失败：{e}"))?;
+    let path = Path::new(&path);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败：{e}"))?;
+    }
+    std::fs::write(path, bytes).map_err(|e| format!("保存文件失败：{e}"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -35,6 +49,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_markdown,
             save_markdown,
+            save_binary,
             workspace::list_workspace,
             workspace::create_markdown_file,
             attachments::save_attachment,

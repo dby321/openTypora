@@ -1,15 +1,60 @@
 import { ref } from 'vue'
 import { useEditorStore } from '../stores/editor'
-import { editorRef, toggleSourceMode } from './useEditor'
+import { editorRef, sourceMode, sourceText, toggleSourceMode } from './useEditor'
 import { closeTab, newFile, openFile, saveFile, saveFileAs } from './useFiles'
 import { openSettings, settings } from './useSettings'
 import { toggleTheme } from './useTheme'
 import { openFind } from './useSearch'
-import { exportHtml, exportPdf } from './useExport'
+import {
+  copyHtml,
+  copyMarkdown,
+  copyPlainText,
+  exportHtml,
+  exportHtmlPlain,
+  exportMarkdown,
+  exportPdf,
+  exportPlainText,
+} from './useExport'
+import { exportDocx } from './useDocxExport'
 import { pickWorkspaceFolder } from './useWorkspace'
 import { runSync } from './useSync'
 import { openUpdateDialog } from './useUpdate'
 import { showToast } from './useToast'
+import {
+  insertBlockMath,
+  insertFootnote,
+  insertInlineMath,
+  insertMermaidDiagram,
+  insertTableOfContents,
+} from './useInsert'
+import { isFullscreen, openNewWindow, resetZoom, toggleFullscreen, zoomIn, zoomOut } from './useView'
+
+export function goToLine() {
+  if (!sourceMode.value) {
+    showToast('请先切换到源码模式 (Ctrl+/)', 'info')
+    return
+  }
+  const raw = window.prompt('跳转到行号', '1')
+  if (!raw) return
+  const lineNumber = Math.max(1, Math.floor(Number(raw)))
+  if (!Number.isFinite(lineNumber)) return
+  const lines = sourceText.value.split('\n')
+  const targetLine = Math.min(lineNumber, lines.length)
+  let offset = 0
+  for (let i = 0; i < targetLine - 1; i++) offset += lines[i].length + 1
+  const textarea = document.getElementById('source-editor') as HTMLTextAreaElement | null
+  if (!textarea) return
+  textarea.focus()
+  const end = Math.min(offset + (lines[targetLine - 1]?.length ?? 0), textarea.value.length)
+  textarea.setSelectionRange(offset, end)
+  textarea.scrollTop = Math.max(0, (targetLine - 1) * 24 - textarea.clientHeight / 2)
+  window.dispatchEvent(new CustomEvent('opentypora-caret'))
+}
+
+function toggleReadOnly() {
+  settings.readOnly = !settings.readOnly
+  showToast(settings.readOnly ? '已开启只读模式' : '已退出只读模式')
+}
 
 export interface CommandItem {
   id: string
@@ -35,6 +80,14 @@ export function closePalette() {
 export const commandItems: CommandItem[] = [
   { id: 'new-file',
     icon: 'file-plus', title: '新建文档', hint: 'Ctrl+N', run: () => newFile() },
+  {
+    id: 'new-window',
+    icon: 'file-plus',
+    title: '新建窗口',
+    hint: 'Ctrl+Shift+N',
+    keywords: 'new window',
+    run: () => openNewWindow(),
+  },
   {
     id: 'open-file',
     icon: 'folder-open',
@@ -97,8 +150,6 @@ export const commandItems: CommandItem[] = [
   },
   { id: 'update',
     icon: 'refresh', title: '检查更新…', keywords: 'update release', run: () => openUpdateDialog() },
-  { id: 'export-html',
-    icon: 'file', title: '导出为 HTML…', keywords: 'export html', run: () => void exportHtml() },
   {
     id: 'export-pdf',
     icon: 'download',
@@ -154,5 +205,166 @@ export const commandItems: CommandItem[] = [
     title: '插入任务列表',
     keywords: 'task todo checkbox',
     run: () => editorRef.value?.chain().focus().toggleTaskList().run(),
+  },
+  {
+    id: 'underline',
+    icon: 'underline',
+    title: '下划线',
+    keywords: 'underline u',
+    run: () => editorRef.value?.chain().focus().toggleUnderline().run(),
+  },
+  {
+    id: 'highlight',
+    icon: 'highlight',
+    title: '高亮文字',
+    keywords: 'highlight mark ==',
+    run: () => editorRef.value?.chain().focus().toggleHighlight().run(),
+  },
+  {
+    id: 'superscript',
+    icon: 'superscript',
+    title: '上标',
+    keywords: 'superscript ^',
+    run: () => editorRef.value?.chain().focus().toggleSuperscript().run(),
+  },
+  {
+    id: 'subscript',
+    icon: 'subscript',
+    title: '下标',
+    keywords: 'subscript ~',
+    run: () => editorRef.value?.chain().focus().toggleSubscript().run(),
+  },
+  {
+    id: 'math-inline',
+    icon: 'math',
+    title: '插入行内公式…',
+    keywords: 'math formula latex katex',
+    run: () => insertInlineMath(),
+  },
+  {
+    id: 'math-block',
+    icon: 'math',
+    title: '插入公式块…',
+    keywords: 'math formula latex katex block',
+    run: () => insertBlockMath(),
+  },
+  {
+    id: 'mermaid',
+    icon: 'diagram',
+    title: '插入 Mermaid 图表',
+    keywords: 'mermaid diagram flowchart sequence',
+    run: () => insertMermaidDiagram(),
+  },
+  {
+    id: 'toc',
+    icon: 'toc',
+    title: '插入目录 (TOC)',
+    keywords: 'toc table of contents 目录',
+    run: () => insertTableOfContents(),
+  },
+  {
+    id: 'footnote',
+    icon: 'footnote',
+    title: '插入脚注',
+    keywords: 'footnote 脚注',
+    run: () => insertFootnote(),
+  },
+  {
+    id: 'copy-markdown',
+    icon: 'copy',
+    title: '复制为 Markdown',
+    keywords: 'copy markdown clipboard',
+    run: () => void copyMarkdown(),
+  },
+  {
+    id: 'copy-html',
+    icon: 'copy',
+    title: '复制为 HTML',
+    keywords: 'copy html clipboard',
+    run: () => void copyHtml(),
+  },
+  {
+    id: 'copy-text',
+    icon: 'copy',
+    title: '复制为纯文本',
+    keywords: 'copy text plain clipboard',
+    run: () => void copyPlainText(),
+  },
+  {
+    id: 'export-html',
+    icon: 'file',
+    title: '导出为 HTML（带样式）…',
+    keywords: 'export html styled',
+    run: () => void exportHtml(),
+  },
+  {
+    id: 'export-html-plain',
+    icon: 'file',
+    title: '导出为 HTML（无样式）…',
+    keywords: 'export html plain',
+    run: () => void exportHtmlPlain(),
+  },
+  {
+    id: 'export-docx',
+    icon: 'file',
+    title: '导出为 Word (.docx)…',
+    keywords: 'export docx word',
+    run: () => void exportDocx(),
+  },
+  {
+    id: 'export-markdown',
+    icon: 'file',
+    title: '导出为 Markdown…',
+    keywords: 'export markdown',
+    run: () => void exportMarkdown(),
+  },
+  {
+    id: 'export-text',
+    icon: 'file',
+    title: '导出为纯文本…',
+    keywords: 'export text txt',
+    run: () => void exportPlainText(),
+  },
+  {
+    id: 'fullscreen',
+    icon: 'fullscreen',
+    title: isFullscreen.value ? '退出全屏' : '进入全屏 (F11)',
+    keywords: 'fullscreen f11',
+    run: () => void toggleFullscreen(),
+  },
+  {
+    id: 'zoom-in',
+    icon: 'zoom-in',
+    title: '放大界面 (Ctrl+=)',
+    keywords: 'zoom in',
+    run: () => void zoomIn(),
+  },
+  {
+    id: 'zoom-out',
+    icon: 'zoom-out',
+    title: '缩小界面 (Ctrl+-)',
+    keywords: 'zoom out',
+    run: () => void zoomOut(),
+  },
+  {
+    id: 'zoom-reset',
+    icon: 'zoom-in',
+    title: '重置缩放 (Ctrl+0)',
+    keywords: 'zoom reset',
+    run: () => void resetZoom(),
+  },
+  {
+    id: 'go-to-line',
+    icon: 'keyboard',
+    title: '跳转到行… (源码模式)',
+    keywords: 'go to line goto',
+    run: () => goToLine(),
+  },
+  {
+    id: 'read-only',
+    icon: 'lock',
+    title: settings.readOnly ? '退出只读模式' : '切换只读模式',
+    keywords: 'read only lock 只读',
+    run: () => toggleReadOnly(),
   },
 ]

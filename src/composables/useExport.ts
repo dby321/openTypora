@@ -1,9 +1,12 @@
 import { nextTick } from 'vue'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { save } from '@tauri-apps/plugin-dialog'
+import katex from 'katex'
+import katexCss from 'katex/dist/katex.min.css?raw'
+import mermaid from 'mermaid'
 import { useEditorStore } from '../stores/editor'
-import { editorRef, setSourceMode, sourceMode } from './useEditor'
-import { currentPalette } from './useTheme'
+import { editorRef, setSourceMode, sourceMode, sourceText } from './useEditor'
+import { currentPalette, isDark } from './useTheme'
 import { showToast } from './useToast'
 import { baseName } from './useFiles'
 import { settings } from './useSettings'
@@ -14,6 +17,109 @@ function escapeHtml(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+function slugify(text: string): string {
+  const base = text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+  return base || 'section'
+}
+
+let exportMermaidCounter = 0
+
+async function renderSpecialHtml(bodyHtml: string): Promise<string> {
+  const doc = new DOMParser().parseFromString(bodyHtml, 'text/html')
+  doc.querySelectorAll('[data-math-inline], [data-math-block]').forEach((el) => {
+    const isBlock = el.hasAttribute('data-math-block')
+    const latex = el.getAttribute('data-latex') || el.textContent || ''
+    try {
+      const html = katex.renderToString(latex, {
+        displayMode: isBlock,
+        throwOnError: false,
+        strict: 'ignore',
+      })
+      const wrapper = doc.createElement(isBlock ? 'div' : 'span')
+      wrapper.className = isBlock ? 'math-block math-export' : 'math-inline math-export'
+      wrapper.innerHTML = html
+      el.replaceWith(wrapper)
+    } catch {
+      // keep original latex text
+    }
+  })
+
+  const usedIds = new Map<string, number>()
+  const headings = Array.from(doc.querySelectorAll('h1, h2, h3, h4, h5, h6'))
+  const tocItems = headings.map((heading) => {
+    const text = heading.textContent?.trim() || ''
+    let slug = slugify(text)
+    const seen = usedIds.get(slug) ?? 0
+    usedIds.set(slug, seen + 1)
+    if (seen > 0) slug = `${slug}-${seen + 1}`
+    heading.id = slug
+    return {
+      level: Number(heading.tagName.slice(1)),
+      text,
+      slug,
+    }
+  })
+  doc.querySelectorAll('[data-toc]').forEach((el) => {
+    const nav = doc.createElement('nav')
+    nav.className = 'toc-block'
+    const title = doc.createElement('div')
+    title.className = 'toc-title'
+    title.textContent = '目录'
+    nav.appendChild(title)
+    if (tocItems.length === 0) {
+      const empty = doc.createElement('div')
+      empty.className = 'toc-empty'
+      empty.textContent = '文档中暂无标题'
+      nav.appendChild(empty)
+    } else {
+      const list = doc.createElement('div')
+      list.className = 'toc-list'
+      for (const item of tocItems) {
+        const link = doc.createElement('a')
+        link.href = `#${item.slug}`
+        link.className = `toc-item toc-level-${item.level}`
+        link.style.paddingLeft = `${(item.level - 1) * 14}px`
+        link.textContent = item.text
+        list.appendChild(link)
+      }
+      nav.appendChild(list)
+    }
+    el.replaceWith(nav)
+  })
+
+  for (const el of Array.from(doc.querySelectorAll('[data-mermaid]'))) {
+    const code = el.getAttribute('data-code') || el.textContent || ''
+    try {
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: isDark.value ? 'dark' : 'default',
+      })
+      const result = await mermaid.render(`opentypora-export-${++exportMermaidCounter}`, code)
+      const wrapper = doc.createElement('div')
+      wrapper.className = 'mermaid-diagram'
+      wrapper.innerHTML = result.svg
+      el.replaceWith(wrapper)
+    } catch {
+      const pre = doc.createElement('pre')
+      pre.className = 'mermaid-source'
+      pre.textContent = code
+      el.replaceWith(pre)
+    }
+  }
+
+  doc.querySelectorAll('[data-footnote-ref]').forEach((el) => {
+    const label = el.getAttribute('data-footnote-ref') || el.textContent || ''
+    el.textContent = `[${label}]`
+  })
+
+  return doc.body.innerHTML
 }
 
 function buildHtmlDocument(title: string, bodyHtml: string): string {
@@ -87,6 +193,16 @@ function buildHtmlDocument(title: string, bodyHtml: string): string {
   .markdown-body td > p, .markdown-body th > p { margin: 0; }
   .markdown-body img { max-width: 100%; border-radius: 6px; }
   .markdown-body .tableWrapper { overflow-x: auto; }
+  .markdown-body mark { background: #fde68a; color: inherit; padding: 0 0.15em; border-radius: 3px; }
+  .markdown-body sup, .markdown-body sub { font-size: 0.75em; }
+  .markdown-body .math-block, .markdown-body .math-export { margin: 1em 0; overflow-x: auto; }
+  .markdown-body .toc-block { border: 1px solid var(--border); border-radius: 10px; padding: 1em 1.2em; background: var(--panel); }
+  .markdown-body .toc-title { font-weight: 700; margin-bottom: 0.5em; }
+  .markdown-body .toc-item { display: block; color: var(--primary); text-decoration: none; padding: 2px 0; font-size: 0.92em; }
+  .markdown-body .footnote-definition { display: flex; gap: 0.4em; color: var(--muted); font-size: 0.9em; }
+  .markdown-body .footnote-label { font-weight: 600; }
+  .markdown-body .mermaid-source { white-space: pre; }
+  ${katexCss.replace(/@font-face\s*\{[^}]*\}/g, '')}
 </style>
 </head>
 <body>
@@ -109,7 +225,7 @@ export async function exportHtml() {
   if (!tab || !editor) return
   if (sourceMode.value) setSourceMode(false)
   const title = tab.title.replace(/\.(md|markdown|txt)$/i, '') || '未命名'
-  const html = buildHtmlDocument(title, editor.getHTML())
+  const html = buildHtmlDocument(title, await renderSpecialHtml(editor.getHTML()))
   const defaultPath = tab.path
     ? tab.path.replace(/\.[^./\\]+$/, '.html')
     : `${title}.html`
@@ -144,7 +260,8 @@ function applyPdfPrintStyle() {
 @media print {
   html, body, #app, .app-root, .app-main { -webkit-print-color-adjust: ${colorAdjust} !important; print-color-adjust: ${colorAdjust} !important; }
   .tiptap-prose h1, .tiptap-prose h2, .tiptap-prose h3, .tiptap-prose h4, .tiptap-prose h5, .tiptap-prose h6 { break-after: avoid; page-break-after: avoid; }
-  .tiptap-prose pre, .tiptap-prose table, .tiptap-prose blockquote, .tiptap-prose img, .tiptap-prose ul[data-type="taskList"] li { break-inside: avoid; page-break-inside: avoid; }
+  .tiptap-prose pre, .tiptap-prose table, .tiptap-prose blockquote, .tiptap-prose img, .tiptap-prose ul[data-type="taskList"] li,
+  .tiptap-prose .math-node, .tiptap-prose .mermaid-node, .tiptap-prose .toc-node, .tiptap-prose .footnote-definition { break-inside: avoid; page-break-inside: avoid; }
   ${backgroundRule}
 }`
 }
@@ -154,4 +271,147 @@ export async function exportPdf() {
   applyPdfPrintStyle()
   await nextTick()
   window.print()
+}
+
+function currentMarkdown(): string {
+  if (sourceMode.value) return sourceText.value
+  return editorRef.value?.getMarkdown() ?? ''
+}
+
+function currentPlainText(): string {
+  if (sourceMode.value) return sourceText.value
+  const editor = editorRef.value
+  if (!editor) return ''
+  const text = editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n')
+  return text
+}
+
+async function resolveExportPath(extension: string, filterName: string, extensions: string[]): Promise<string | null> {
+  const store = useEditorStore()
+  const tab = store.activeTab
+  const title = (tab?.title ?? '未命名').replace(/\.(md|markdown|txt)$/i, '') || '未命名'
+  const defaultPath = tab?.path ? tab.path.replace(/\.[^./\\]+$/, `.${extension}`) : `${title}.${extension}`
+  try {
+    const chosen = await save({
+      filters: [{ name: filterName, extensions }],
+      defaultPath,
+    })
+    return typeof chosen === 'string' ? chosen : null
+  } catch (err) {
+    showToast(`导出失败：${typeof err === 'string' ? err : String(err)}`, 'error')
+    return null
+  }
+}
+
+export async function exportHtmlPlain() {
+  if (!isTauri()) {
+    showToast('导出功能仅在桌面端可用', 'error')
+    return
+  }
+  const store = useEditorStore()
+  const tab = store.activeTab
+  const editor = editorRef.value
+  if (!tab || !editor) return
+  if (sourceMode.value) setSourceMode(false)
+  const title = tab.title.replace(/\.(md|markdown|txt)$/i, '') || '未命名'
+  const html = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${escapeHtml(title)}</title>
+</head>
+<body>
+${await renderSpecialHtml(editor.getHTML())}
+</body>
+</html>
+`
+  const chosen = await resolveExportPath('html', 'HTML（无样式）', ['html', 'htm'])
+  if (!chosen) return
+  try {
+    await invoke('save_markdown', { path: chosen, content: html })
+    showToast(`已导出 HTML：${baseName(chosen)}`, 'success')
+  } catch (err) {
+    showToast(`导出失败：${typeof err === 'string' ? err : String(err)}`, 'error')
+  }
+}
+
+export async function exportMarkdown() {
+  if (!isTauri()) {
+    showToast('导出功能仅在桌面端可用', 'error')
+    return
+  }
+  if (sourceMode.value) setSourceMode(false)
+  const chosen = await resolveExportPath('md', 'Markdown', ['md', 'markdown'])
+  if (!chosen) return
+  try {
+    await invoke('save_markdown', { path: chosen, content: currentMarkdown() })
+    showToast(`已导出 Markdown：${baseName(chosen)}`, 'success')
+  } catch (err) {
+    showToast(`导出失败：${typeof err === 'string' ? err : String(err)}`, 'error')
+  }
+}
+
+export async function exportPlainText() {
+  if (!isTauri()) {
+    showToast('导出功能仅在桌面端可用', 'error')
+    return
+  }
+  if (sourceMode.value) setSourceMode(false)
+  const chosen = await resolveExportPath('txt', '纯文本', ['txt'])
+  if (!chosen) return
+  try {
+    await invoke('save_markdown', { path: chosen, content: currentPlainText() })
+    showToast(`已导出纯文本：${baseName(chosen)}`, 'success')
+  } catch (err) {
+    showToast(`导出失败：${typeof err === 'string' ? err : String(err)}`, 'error')
+  }
+}
+
+async function writeClipboard(text: string, html?: string): Promise<boolean> {
+  if (html && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        }),
+      ])
+      return true
+    } catch {
+      // fall through to writeText
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    const ok = document.execCommand('copy')
+    textarea.remove()
+    return ok
+  }
+}
+
+export async function copyMarkdown() {
+  const ok = await writeClipboard(currentMarkdown())
+  showToast(ok ? '已复制 Markdown' : '复制失败', ok ? 'success' : 'error')
+}
+
+export async function copyHtml() {
+  const editor = editorRef.value
+  if (!editor) return
+  const html = await renderSpecialHtml(editor.getHTML())
+  const ok = await writeClipboard(currentPlainText(), html)
+  showToast(ok ? '已复制 HTML' : '复制失败', ok ? 'success' : 'error')
+}
+
+export async function copyPlainText() {
+  const ok = await writeClipboard(currentPlainText())
+  showToast(ok ? '已复制纯文本' : '复制失败', ok ? 'success' : 'error')
 }
