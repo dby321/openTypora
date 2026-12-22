@@ -1,7 +1,7 @@
 {
   "name": "opentypora",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "description": "A Typora-style WYSIWYG Markdown editor built with Tauri 2 and Vue 3",
   "scripts": {
@@ -15,6 +15,8 @@
     "@tauri-apps/plugin-dialog": "^2",
     "@tiptap/core": "3.35.3",
     "@tiptap/extension-image": "3.35.3",
+    "@tiptap/extension-list": "3.35.3",
+    "@tiptap/extension-table": "3.35.3",
     "@tiptap/extensions": "3.35.3",
     "@tiptap/markdown": "3.35.3",
     "@tiptap/pm": "3.35.3",
@@ -24,8 +26,8 @@
     "vue": "^3.5"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2",
     "@tailwindcss/vite": "^4.1",
+    "@tauri-apps/cli": "^2",
     "@types/node": "^22",
     "@vitejs/plugin-vue": "^6",
     "tailwindcss": "^4.1",

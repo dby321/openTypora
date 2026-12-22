@@ -6,7 +6,10 @@ const store = useEditorStore()
 </script>
 
 <template>
-  <div class="flex h-9 shrink-0 items-end gap-1 border-b border-border bg-panel px-2">
+  <div
+    data-print="hide"
+    class="flex h-9 shrink-0 items-end gap-1 border-b border-border bg-panel px-2"
+  >
     <div class="flex min-w-0 flex-1 items-end gap-1 overflow-x-auto">
       <button
         v-for="tab in store.tabs"

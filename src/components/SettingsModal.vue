@@ -1,0 +1,841 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted } from 'vue'
+import { open } from '@tauri-apps/plugin-dialog'
+import { isTauri } from '@tauri-apps/api/core'
+import {
+  closeSettings,
+  settings,
+  settingsOpen,
+  settingsTab,
+  type PdfMarginPreset,
+  type PdfPageSize,
+  type SettingsTab,
+  type ThemeMode,
+} from '../composables/useSettings'
+import { exportPdf } from '../composables/useExport'
+import { isDark } from '../composables/useTheme'
+import { THEMES, type ThemeDefinition } from '../themes'
+import {
+  runSync,
+  syncError,
+  syncSummary,
+  syncing,
+  testConnection,
+  testError,
+  testOk,
+  testing,
+} from '../composables/useSync'
+import {
+  checkForUpdate,
+  openUpdateDialog,
+  updateChecking,
+  updateError,
+  updateInfo,
+} from '../composables/useUpdate'
+import { openExternalUrl } from '../composables/useBrowser'
+import { showToast } from '../composables/useToast'
+import { APP_VERSION, GITHUB_URL, PROJECT_URL } from '../constants'
+
+const ISSUES_URL = GITHUB_URL + '/issues'
+
+const tabs: { id: SettingsTab; label: string }[] = [
+  { id: 'appearance', label: '外观与主题' },
+  { id: 'editor', label: '编辑器' },
+  { id: 'pdf', label: '导出 PDF' },
+  { id: 'sync', label: '云同步' },
+  { id: 'about', label: '更新与关于' },
+]
+
+const pdfPageSizes: { value: PdfPageSize; label: string }[] = [
+  { value: 'A4', label: '210 × 297 mm' },
+  { value: 'A3', label: '297 × 420 mm' },
+  { value: 'A5', label: '148 × 210 mm' },
+  { value: 'Letter', label: '8.5 × 11 in' },
+  { value: 'Legal', label: '8.5 × 14 in' },
+]
+
+const PAGE_DIMENSIONS: Record<PdfPageSize, { width: number; height: number }> = {
+  A4: { width: 210, height: 297 },
+  A3: { width: 297, height: 420 },
+  A5: { width: 148, height: 210 },
+  Letter: { width: 215.9, height: 279.4 },
+  Legal: { width: 215.9, height: 355.6 },
+}
+
+type MarginKey = 'marginTop' | 'marginRight' | 'marginBottom' | 'marginLeft'
+
+const marginFields: { key: MarginKey; label: string }[] = [
+  { key: 'marginTop', label: '上边距' },
+  { key: 'marginRight', label: '右边距' },
+  { key: 'marginBottom', label: '下边距' },
+  { key: 'marginLeft', label: '左边距' },
+]
+
+const marginPresets: { id: PdfMarginPreset; label: string }[] = [
+  { id: 'none', label: '无' },
+  { id: 'narrow', label: '窄' },
+  { id: 'normal', label: '适中' },
+  { id: 'wide', label: '宽' },
+  { id: 'custom', label: '自定义' },
+]
+
+const MARGIN_PRESET_VALUES: Record<Exclude<PdfMarginPreset, 'custom'>, number> = {
+  none: 0,
+  narrow: 10,
+  normal: 20,
+  wide: 30,
+}
+
+const previewDimensions = computed(() => {
+  const spec = PAGE_DIMENSIONS[settings.pdf.pageSize]
+  return settings.pdf.orientation === 'landscape'
+    ? { width: spec.height, height: spec.width }
+    : { width: spec.width, height: spec.height }
+})
+
+const pdfPagePreviewStyle = computed(() => ({
+  aspectRatio: previewDimensions.value.width + ' / ' + previewDimensions.value.height,
+}))
+
+const pdfContentPreviewStyle = computed(() => {
+  const { width, height } = previewDimensions.value
+  const pct = (value: number, total: number) => Math.min(45, (value / total) * 100) + '%'
+  return {
+    top: pct(settings.pdf.marginTop, height),
+    right: pct(settings.pdf.marginRight, width),
+    bottom: pct(settings.pdf.marginBottom, height),
+    left: pct(settings.pdf.marginLeft, width),
+  }
+})
+
+function applyMarginPreset(preset: PdfMarginPreset) {
+  settings.pdf.marginPreset = preset
+  if (preset === 'custom') return
+  const value = MARGIN_PRESET_VALUES[preset]
+  settings.pdf.marginTop = value
+  settings.pdf.marginRight = value
+  settings.pdf.marginBottom = value
+  settings.pdf.marginLeft = value
+}
+
+function updateMargin(key: MarginKey, event: Event) {
+  const raw = Number((event.target as HTMLInputElement).value)
+  const value = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 0
+  settings.pdf[key] = value
+  settings.pdf.marginPreset = 'custom'
+}
+
+function printFromSettings() {
+  closeSettings()
+  void exportPdf()
+}
+
+const modes: { id: ThemeMode; label: string }[] = [
+  { id: 'system', label: '跟随系统' },
+  { id: 'light', label: '浅色' },
+  { id: 'dark', label: '深色' },
+]
+
+const shortcuts = [
+  { label: '打开文件', keys: 'Ctrl+O' },
+  { label: '新建文档', keys: 'Ctrl+N' },
+  { label: '保存', keys: 'Ctrl+S' },
+  { label: '另存为', keys: 'Ctrl+Shift+S' },
+  { label: '关闭标签页', keys: 'Ctrl+W' },
+  { label: '源码模式', keys: 'Ctrl+/' },
+  { label: '查找', keys: 'Ctrl+F' },
+  { label: '查找替换', keys: 'Ctrl+H' },
+  { label: '快速打开', keys: 'Ctrl+P' },
+  { label: '命令面板', keys: 'Ctrl+Shift+P' },
+  { label: '打开设置', keys: 'Ctrl+,' },
+]
+
+function paletteFor(theme: ThemeDefinition) {
+  const dark = settings.themeMode === 'dark' || (settings.themeMode === 'system' && isDark.value)
+  return theme[dark ? 'dark' : 'light']
+}
+
+async function chooseSyncFolder() {
+  if (!isTauri()) {
+    showToast('目录选择仅在桌面端可用', 'error')
+    return
+  }
+  const chosen = await open({ directory: true, multiple: false, title: '选择本地同步目录' })
+  if (typeof chosen === 'string') settings.sync.localDir = chosen
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && settingsOpen.value) closeSettings()
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+</script>
+
+<template>
+  <div v-if="settingsOpen" data-print="hide" class="modal-overlay" @click.self="closeSettings">
+    <div class="modal-panel max-w-3xl">
+      <div class="flex items-center justify-between border-b border-border px-5 py-3">
+        <h2 class="text-sm font-semibold">设置</h2>
+        <button
+          type="button"
+          class="rounded px-1.5 text-muted transition-colors hover:bg-panel hover:text-foreground"
+          title="关闭 (Esc)"
+          @click="closeSettings"
+        >
+          ×
+        </button>
+      </div>
+      <div class="flex" style="min-height: 440px">
+        <nav class="flex w-36 shrink-0 flex-col gap-1 border-r border-border p-3">
+          <button
+            v-for="tab in tabs"
+            :key="tab.id"
+            type="button"
+            class="rounded-md px-2.5 py-1.5 text-left text-xs transition-colors"
+            :class="
+              settingsTab === tab.id
+                ? 'bg-panel font-medium text-foreground'
+                : 'text-muted hover:bg-panel/60 hover:text-foreground'
+            "
+            @click="settingsTab = tab.id"
+          >
+            {{ tab.label }}
+          </button>
+        </nav>
+
+        <div class="min-w-0 flex-1 overflow-y-auto p-5" style="max-height: 72vh">
+          <!-- 外观与主题 -->
+          <section v-if="settingsTab === 'appearance'" class="flex flex-col gap-5">
+            <div>
+              <span class="field-label">明暗模式</span>
+              <div class="segmented mt-1.5">
+                <button
+                  v-for="mode in modes"
+                  :key="mode.id"
+                  type="button"
+                  class="seg-btn"
+                  :class="{ 'seg-btn-active': settings.themeMode === mode.id }"
+                  @click="settings.themeMode = mode.id"
+                >
+                  {{ mode.label }}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">主题配色</span>
+              <div class="mt-2 grid grid-cols-3 gap-2.5">
+                <button
+                  v-for="theme in THEMES"
+                  :key="theme.id"
+                  type="button"
+                  class="theme-card"
+                  :class="{ 'theme-card-active': settings.themeId === theme.id }"
+                  @click="settings.themeId = theme.id"
+                >
+                  <div
+                    class="flex h-12 items-center gap-2 rounded-md border p-2"
+                    :style="{
+                      background: paletteFor(theme).background,
+                      borderColor: paletteFor(theme).border,
+                    }"
+                  >
+                    <div class="flex flex-1 flex-col gap-1">
+                      <div
+                        class="h-1.5 w-10 rounded-sm"
+                        :style="{ background: paletteFor(theme).primary }"
+                      ></div>
+                      <div
+                        class="h-1 w-14 rounded-sm"
+                        :style="{ background: paletteFor(theme).foreground, opacity: 0.75 }"
+                      ></div>
+                      <div
+                        class="h-1 w-9 rounded-sm"
+                        :style="{ background: paletteFor(theme).muted, opacity: 0.55 }"
+                      ></div>
+                    </div>
+                    <div
+                      class="h-full w-5 rounded-sm"
+                      :style="{ background: paletteFor(theme).panel }"
+                    ></div>
+                  </div>
+                  <div class="mt-1.5 text-left">
+                    <div class="text-xs font-medium">
+                      {{ theme.name }}
+                      <span
+                        v-if="settings.themeId === theme.id"
+                        class="ml-1 text-[10px]"
+                        style="color: var(--primary)"
+                      >
+                        使用中
+                      </span>
+                    </div>
+                    <div class="truncate text-[11px] text-muted">{{ theme.description }}</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="field-label">字体大小</span>
+                <span class="text-xs text-muted">{{ settings.fontSize }} px</span>
+              </div>
+              <input
+                v-model.number="settings.fontSize"
+                type="range"
+                min="12"
+                max="26"
+                step="1"
+                class="mt-2 w-full"
+                :style="{ accentColor: 'var(--primary)' }"
+              />
+            </div>
+
+            <div>
+              <label class="field-label" for="editor-width-select">编辑区宽度</label>
+              <select
+                id="editor-width-select"
+                v-model="settings.editorWidth"
+                class="input-base mt-1.5"
+              >
+                <option value="narrow">窄（680px）</option>
+                <option value="medium">适中（768px）</option>
+                <option value="wide">宽（940px）</option>
+                <option value="full">铺满窗口</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label class="toggle-row">
+                <span>
+                  <span class="block text-sm">专注模式</span>
+                  <span class="block text-xs text-muted">突出显示当前编辑的段落，弱化其他内容</span>
+                </span>
+                <input v-model="settings.focusMode" type="checkbox" class="toggle-check" />
+              </label>
+              <label class="toggle-row">
+                <span>
+                  <span class="block text-sm">打字机模式</span>
+                  <span class="block text-xs text-muted">输入时自动滚动，让光标停留在可视区域中央</span>
+                </span>
+                <input v-model="settings.typewriterMode" type="checkbox" class="toggle-check" />
+              </label>
+            </div>
+          </section>
+
+          <!-- 编辑器 -->
+          <section v-else-if="settingsTab === 'editor'" class="flex flex-col gap-4">
+            <label class="toggle-row">
+              <span>
+                <span class="block text-sm">自动保存</span>
+                <span class="block text-xs text-muted">定期保存已命名的文档；未命名草稿会自动保留并在下次启动时恢复</span>
+              </span>
+              <input v-model="settings.autoSave" type="checkbox" class="toggle-check" />
+            </label>
+            <div v-if="settings.autoSave" class="flex items-center gap-2 text-xs text-muted">
+              自动保存间隔
+              <input
+                v-model.number="settings.autoSaveInterval"
+                type="number"
+                min="5"
+                max="600"
+                class="input-base w-24"
+              />
+              秒
+            </div>
+            <label class="toggle-row">
+              <span>
+                <span class="block text-sm">拼写检查</span>
+                <span class="block text-xs text-muted">在编辑区启用系统拼写检查（英文为主）</span>
+              </span>
+              <input v-model="settings.spellcheck" type="checkbox" class="toggle-check" />
+            </label>
+            <label class="toggle-row">
+              <span>
+                <span class="block text-sm">启动时恢复上次打开的文档</span>
+                <span class="block text-xs text-muted">重新打开上次退出时保留的标签页</span>
+              </span>
+              <input v-model="settings.restoreSession" type="checkbox" class="toggle-check" />
+            </label>
+            <p class="rounded-md border border-border bg-panel px-3 py-2 text-[11px] leading-relaxed text-muted">
+              小提示：编辑器支持 Markdown 表格与任务列表；图片可以直接粘贴到文档中，已保存的文档会把图片存入同级的
+              assets 目录。
+            </p>
+          </section>
+
+          <!-- 导出 PDF -->
+          <section v-else-if="settingsTab === 'pdf'" class="flex flex-col gap-4">
+            <div>
+              <span class="field-label">纸张大小</span>
+              <div class="mt-1.5 grid grid-cols-3 gap-2">
+                <button
+                  v-for="size in pdfPageSizes"
+                  :key="size.value"
+                  type="button"
+                  class="pdf-option-card"
+                  :class="{ 'pdf-option-card-active': settings.pdf.pageSize === size.value }"
+                  @click="settings.pdf.pageSize = size.value"
+                >
+                  <span class="block text-sm font-medium">{{ size.value }}</span>
+                  <span class="block text-[11px] text-muted">{{ size.label }}</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">页面方向</span>
+              <div class="segmented mt-1.5">
+                <button
+                  type="button"
+                  class="seg-btn"
+                  :class="{ 'seg-btn-active': settings.pdf.orientation === 'portrait' }"
+                  @click="settings.pdf.orientation = 'portrait'"
+                >
+                  纵向
+                </button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  :class="{ 'seg-btn-active': settings.pdf.orientation === 'landscape' }"
+                  @click="settings.pdf.orientation = 'landscape'"
+                >
+                  横向
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">页边距</span>
+              <div class="segmented mt-1.5">
+                <button
+                  v-for="preset in marginPresets"
+                  :key="preset.id"
+                  type="button"
+                  class="seg-btn"
+                  :class="{ 'seg-btn-active': settings.pdf.marginPreset === preset.id }"
+                  @click="applyMarginPreset(preset.id)"
+                >
+                  {{ preset.label }}
+                </button>
+              </div>
+              <div class="mt-2.5 grid grid-cols-4 gap-2">
+                <label
+                  v-for="field in marginFields"
+                  :key="field.key"
+                  class="flex flex-col gap-1 text-[11px] text-muted"
+                >
+                  {{ field.label }}
+                  <span class="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="1"
+                      class="input-base"
+                      :value="settings.pdf[field.key]"
+                      @input="updateMargin(field.key, $event)"
+                    />
+                    <span class="shrink-0">mm</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-4 rounded-md border border-border bg-panel p-3">
+              <div class="pdf-page-preview shrink-0" :style="pdfPagePreviewStyle">
+                <div class="absolute" :style="pdfContentPreviewStyle">
+                  <div class="pdf-preview-line" style="width: 58%; height: 7px"></div>
+                  <div class="pdf-preview-line mt-1.5" style="width: 92%"></div>
+                  <div class="pdf-preview-line mt-1" style="width: 86%"></div>
+                  <div class="pdf-preview-line mt-1" style="width: 90%"></div>
+                  <div class="pdf-preview-line mt-1.5" style="width: 70%"></div>
+                  <div class="pdf-preview-line mt-1" style="width: 88%"></div>
+                </div>
+              </div>
+              <div class="min-w-0 flex-1 text-xs leading-relaxed text-muted">
+                <p class="font-medium text-foreground">
+                  {{ settings.pdf.pageSize }} · {{ settings.pdf.orientation === 'landscape' ? '横向' : '纵向' }}
+                </p>
+                <p class="mt-1">
+                  页边距：上 {{ settings.pdf.marginTop }} mm · 右 {{ settings.pdf.marginRight }} mm · 下
+                  {{ settings.pdf.marginBottom }} mm · 左 {{ settings.pdf.marginLeft }} mm
+                </p>
+                <p class="mt-1">
+                  导出时会调用系统打印对话框，在目标打印机中选择「另存为 PDF / Microsoft Print to PDF」即可保存为 PDF 文件。
+                </p>
+              </div>
+            </div>
+
+            <label class="toggle-row">
+              <span>
+                <span class="block text-sm">打印背景色</span>
+                <span class="block text-xs text-muted">保留代码块、表格表头的底色；关闭后以纯白背景和黑色文字输出</span>
+              </span>
+              <input v-model="settings.pdf.printBackground" type="checkbox" class="toggle-check" />
+            </label>
+
+            <div class="flex justify-end">
+              <button type="button" class="btn-base btn-primary" @click="printFromSettings">
+                导出为 PDF / 打印…
+              </button>
+            </div>
+          </section>
+
+          <!-- 云同步 -->
+          <section v-else-if="settingsTab === 'sync'" class="flex flex-col gap-4">
+            <p class="rounded-md border border-border bg-panel px-3 py-2 text-[11px] leading-relaxed text-muted">
+              支持坚果云、Nextcloud、OwnCloud 等任意 WebDAV 服务。将本地目录中的 Markdown 与常见图片和远程目录双向同步，同一账号在多台设备间共享文档。WebDAV 凭据仅保存在本机设置中。
+            </p>
+            <div>
+              <label class="field-label" for="sync-url">WebDAV 地址</label>
+              <input
+                id="sync-url"
+                v-model.trim="settings.sync.remoteUrl"
+                class="input-base mt-1"
+                placeholder="https://dav.jianguoyun.com/dav/"
+                spellcheck="false"
+              />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="field-label" for="sync-user">用户名</label>
+                <input
+                  id="sync-user"
+                  v-model.trim="settings.sync.username"
+                  class="input-base mt-1"
+                  placeholder="账号或邮箱"
+                  spellcheck="false"
+                />
+              </div>
+              <div>
+                <label class="field-label" for="sync-pass">密码 / 应用密码</label>
+                <input
+                  id="sync-pass"
+                  v-model="settings.sync.password"
+                  type="password"
+                  class="input-base mt-1"
+                  placeholder="推荐使用应用密码"
+                  spellcheck="false"
+                />
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="sync-remote-dir">远程目录</label>
+              <input
+                id="sync-remote-dir"
+                v-model.trim="settings.sync.remoteDir"
+                class="input-base mt-1"
+                placeholder="openTypora"
+                spellcheck="false"
+              />
+            </div>
+            <div>
+              <label class="field-label" for="sync-local-dir">本地同步目录</label>
+              <div class="mt-1 flex gap-2">
+                <input
+                  id="sync-local-dir"
+                  v-model="settings.sync.localDir"
+                  class="input-base flex-1"
+                  placeholder="选择本地文件夹"
+                  spellcheck="false"
+                />
+                <button type="button" class="btn-base shrink-0" @click="chooseSyncFolder">
+                  选择…
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="btn-base"
+                :disabled="testing || syncing"
+                @click="testConnection()"
+              >
+                {{ testing ? '测试中…' : '测试连接' }}
+              </button>
+              <button
+                type="button"
+                class="btn-base btn-primary"
+                :disabled="syncing || testing"
+                @click="runSync()"
+              >
+                {{ syncing ? '同步中…' : '立即同步' }}
+              </button>
+              <span v-if="testOk" class="text-xs text-green-600 dark:text-green-400">
+                {{ testOk }}
+              </span>
+              <span v-if="testError" class="text-xs text-red-600 dark:text-red-400">
+                {{ testError }}
+              </span>
+            </div>
+
+            <div
+              v-if="syncError || syncSummary"
+              class="rounded-md border border-border bg-panel px-3 py-2 text-xs"
+            >
+              <p v-if="syncError" class="text-red-600 dark:text-red-400">
+                同步失败：{{ syncError }}
+              </p>
+              <template v-if="syncSummary">
+                <p class="font-medium">{{ syncSummary.syncedAt }} · {{ syncSummary.message }}</p>
+                <ul v-if="syncSummary.conflictFiles.length" class="mt-1 list-disc pl-4 text-muted">
+                  <li v-for="file in syncSummary.conflictFiles" :key="file">
+                    冲突副本已保存：{{ file }}
+                  </li>
+                </ul>
+                <ul
+                  v-if="syncSummary.errors.length"
+                  class="mt-1 list-disc pl-4 text-red-600 dark:text-red-400"
+                >
+                  <li v-for="(err, index) in syncSummary.errors.slice(0, 5)" :key="index">
+                    {{ err }}
+                  </li>
+                </ul>
+              </template>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label class="toggle-row">
+                <span>
+                  <span class="block text-sm">自动同步</span>
+                  <span class="block text-xs text-muted">在后台按固定间隔自动执行双向同步</span>
+                </span>
+                <input v-model="settings.sync.autoSync" type="checkbox" class="toggle-check" />
+              </label>
+              <div v-if="settings.sync.autoSync" class="flex items-center gap-2 text-xs text-muted">
+                同步间隔
+                <input
+                  v-model.number="settings.sync.syncInterval"
+                  type="number"
+                  min="1"
+                  max="1440"
+                  class="input-base w-20"
+                />
+                分钟
+              </div>
+              <label class="toggle-row">
+                <span>
+                  <span class="block text-sm">同步删除操作</span>
+                  <span class="block text-xs text-muted">
+                    开启后，一侧删除的文件会从另一侧移除；默认关闭，仅把文件重新同步回来，避免误删
+                  </span>
+                </span>
+                <input
+                  v-model="settings.sync.propagateDeletes"
+                  type="checkbox"
+                  class="toggle-check"
+                />
+              </label>
+            </div>
+          </section>
+
+          <!-- 更新与关于 -->
+          <section v-else class="flex flex-col gap-4">
+            <div class="flex items-center gap-3">
+              <div
+                class="flex size-11 items-center justify-center rounded-xl text-lg font-bold text-white"
+                style="background: var(--primary)"
+              >
+                T
+              </div>
+              <div>
+                <div class="text-base font-semibold">openTypora</div>
+                <div class="text-xs text-muted">版本 v{{ APP_VERSION }} · Typora 风格 Markdown 编辑器</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" class="btn-base" @click="openExternalUrl(PROJECT_URL)">
+                项目主页
+              </button>
+              <button type="button" class="btn-base" @click="openExternalUrl(GITHUB_URL)">
+                GitHub 仓库
+              </button>
+              <button type="button" class="btn-base" @click="openExternalUrl(ISSUES_URL)">
+                问题反馈
+              </button>
+            </div>
+
+            <div class="setting-block">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-sm">软件更新</div>
+                  <div v-if="updateChecking" class="text-xs text-muted">正在检查最新版本…</div>
+                  <div v-else-if="updateError" class="text-xs text-red-600 dark:text-red-400">
+                    {{ updateError }}
+                  </div>
+                  <div v-else-if="updateInfo" class="text-xs text-muted">
+                    <template v-if="updateInfo.hasUpdate">
+                      发现新版本 <span class="font-medium">v{{ updateInfo.latest }}</span>
+                    </template>
+                    <template v-else>当前版本 v{{ APP_VERSION }} 已是最新</template>
+                  </div>
+                  <div v-else class="text-xs text-muted">
+                    从 GitHub Releases 获取最新版本与更新说明
+                  </div>
+                </div>
+                <div class="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    class="btn-base"
+                    :disabled="updateChecking"
+                    @click="checkForUpdate({ showDialog: false })"
+                  >
+                    {{ updateChecking ? '检查中…' : '检查更新' }}
+                  </button>
+                  <button
+                    v-if="updateInfo?.hasUpdate"
+                    type="button"
+                    class="btn-base btn-primary"
+                    @click="openUpdateDialog"
+                  >
+                    查看新版本
+                  </button>
+                </div>
+              </div>
+              <div v-if="updateInfo?.hasUpdate" class="mt-2 text-xs text-muted">
+                <button
+                  type="button"
+                  class="underline"
+                  style="color: var(--primary)"
+                  @click="openExternalUrl(updateInfo.url)"
+                >
+                  前往 GitHub 下载页
+                </button>
+              </div>
+              <label class="toggle-row mt-3">
+                <span>
+                  <span class="block text-sm">启动时自动检查更新</span>
+                  <span class="block text-xs text-muted">每天最多检查一次，有新版本时自动提示</span>
+                </span>
+                <input v-model="settings.autoCheckUpdate" type="checkbox" class="toggle-check" />
+              </label>
+            </div>
+
+            <div class="setting-block">
+              <div class="mb-2 text-sm font-medium">快捷键</div>
+              <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-muted">
+                <div
+                  v-for="item in shortcuts"
+                  :key="item.keys"
+                  class="flex items-center justify-between gap-2"
+                >
+                  <span>{{ item.label }}</span>
+                  <kbd class="shortcut-key">{{ item.keys }}</kbd>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.field-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.segmented {
+  display: flex;
+  gap: 0.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 0.2rem;
+}
+.seg-btn {
+  flex: 1 1 0;
+  border-radius: 0.375rem;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  transition: background-color 0.15s, color 0.15s;
+}
+.seg-btn:hover {
+  color: var(--foreground);
+}
+.seg-btn-active {
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.theme-card {
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  padding: 0.4rem;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.theme-card:hover {
+  border-color: var(--primary);
+}
+.theme-card-active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+}
+.toggle-check {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.setting-block {
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  padding: 0.75rem;
+}
+.shortcut-key {
+  border-radius: 0.25rem;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 0.05rem 0.35rem;
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 0.6875rem;
+  color: var(--foreground);
+}
+.pdf-option-card {
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+.pdf-option-card:hover {
+  border-color: var(--primary);
+}
+.pdf-option-card-active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+  background: var(--panel);
+}
+.pdf-page-preview {
+  position: relative;
+  width: 150px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.pdf-preview-line {
+  height: 3px;
+  border-radius: 1px;
+  background: #94a3b8;
+  opacity: 0.75;
+}
+</style>

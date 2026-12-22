@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, watch } from 'vue'
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { UnlistenFn } from '@tauri-apps/api/event'
@@ -7,17 +7,72 @@ import { confirm } from '@tauri-apps/plugin-dialog'
 import { useEditorStore } from './stores/editor'
 import { initEditor, toggleSourceMode } from './composables/useEditor'
 import { initTheme } from './composables/useTheme'
-import { closeTab, newFile, openFile, saveFile, saveFileAs } from './composables/useFiles'
+import { settings } from './composables/useSettings'
+import { openSettings } from './composables/useSettings'
+import {
+  closeTab,
+  newFile,
+  openFile,
+  saveFile,
+  saveFileAs,
+  setWindowTitle,
+} from './composables/useFiles'
+import { bindSearch, openFind } from './composables/useSearch'
+import { openPalette } from './composables/useCommands'
+import { initWorkspace } from './composables/useWorkspace'
+import {
+  clearDrafts,
+  flushDraftsOnUnload,
+  initPersistence,
+  restoreDrafts,
+  restoreSession,
+} from './composables/usePersistence'
+import { isSyncConfigured, runSync } from './composables/useSync'
+import { autoCheckUpdateOnStartup } from './composables/useUpdate'
+import { showToast } from './composables/useToast'
 import TabBar from './components/TabBar.vue'
 import Toolbar from './components/Toolbar.vue'
 import Sidebar from './components/Sidebar.vue'
 import EditorPane from './components/EditorPane.vue'
 import StatusBar from './components/StatusBar.vue'
+import SettingsModal from './components/SettingsModal.vue'
+import CommandPalette from './components/CommandPalette.vue'
+import UpdateDialog from './components/UpdateDialog.vue'
+import ToastHost from './components/ToastHost.vue'
 
 const store = useEditorStore()
 if (store.tabs.length === 0) store.newTab()
 initEditor()
 initTheme()
+initWorkspace()
+bindSearch()
+initPersistence(store)
+
+watch(
+  () => store.activeTab?.title,
+  (title) => {
+    if (title) setWindowTitle(title)
+  },
+)
+
+let syncTimer: number | null = null
+let initialSyncTimer: number | null = null
+
+function restartAutoSync() {
+  if (syncTimer !== null) {
+    window.clearInterval(syncTimer)
+    syncTimer = null
+  }
+  if (!settings.sync.autoSync) return
+  const ms = Math.max(1, Math.floor(settings.sync.syncInterval)) * 60 * 1000
+  syncTimer = window.setInterval(() => {
+    void runSync({ silent: true })
+  }, ms)
+}
+
+watch(() => [settings.sync.autoSync, settings.sync.syncInterval], restartAutoSync, {
+  immediate: true,
+})
 
 function onKeydown(event: KeyboardEvent) {
   if (!(event.ctrlKey || event.metaKey)) return
@@ -43,11 +98,28 @@ function onKeydown(event: KeyboardEvent) {
       event.preventDefault()
       toggleSourceMode()
       break
+    case 'f':
+      event.preventDefault()
+      openFind('find')
+      break
+    case 'h':
+      event.preventDefault()
+      openFind('replace')
+      break
+    case 'p':
+      event.preventDefault()
+      openPalette(event.shiftKey ? 'commands' : 'files')
+      break
+    case ',':
+      event.preventDefault()
+      openSettings()
+      break
   }
 }
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
   if (store.tabs.some((t) => t.dirty)) {
+    flushDraftsOnUnload(store)
     event.preventDefault()
     event.returnValue = ''
   }
@@ -59,37 +131,73 @@ onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
   if (!isTauri()) {
     window.addEventListener('beforeunload', onBeforeUnload)
-    return
-  }
-  unlistenClose = await getCurrentWindow().onCloseRequested(async (event) => {
-    const dirtyTabs = store.tabs.filter((t) => t.dirty)
-    if (dirtyTabs.length === 0) return
-    event.preventDefault()
-    const ok = await confirm(`有 ${dirtyTabs.length} 个文档尚未保存，确定退出吗？`, {
-      title: 'openTypora',
-      kind: 'warning',
-      okLabel: '放弃并退出',
-      cancelLabel: '取消',
+  } else {
+    unlistenClose = await getCurrentWindow().onCloseRequested(async (event) => {
+      const dirtyTabs = store.tabs.filter((t) => t.dirty)
+      if (dirtyTabs.length === 0) return
+      event.preventDefault()
+      const ok = await confirm(`有 ${dirtyTabs.length} 个文档尚未保存，确定退出吗？`, {
+        title: 'openTypora',
+        kind: 'warning',
+        okLabel: '放弃并退出',
+        cancelLabel: '取消',
+      })
+      if (ok) {
+        clearDrafts()
+        await getCurrentWindow().destroy()
+      }
     })
-    if (ok) await getCurrentWindow().destroy()
-  })
+  }
+
+  const initialTab = store.tabs.length === 1 ? store.tabs[0] : null
+  await restoreSession(store)
+  const restoredDrafts = restoreDrafts(store)
+  if (restoredDrafts > 0) {
+    showToast(`已恢复 ${restoredDrafts} 个未保存草稿`, 'info', 4000)
+  }
+  if (
+    initialTab &&
+    store.tabs.length > 1 &&
+    store.tabs.some((t) => t.id === initialTab.id) &&
+    initialTab.path === null &&
+    !initialTab.dirty &&
+    initialTab.content === ''
+  ) {
+    store.closeTab(initialTab.id)
+  }
+  setWindowTitle(store.activeTab?.title ?? '未命名.md')
+  autoCheckUpdateOnStartup()
+
+  if (isTauri() && settings.sync.autoSync && isSyncConfigured.value) {
+    initialSyncTimer = window.setTimeout(() => {
+      void runSync({ silent: true })
+    }, 3000)
+  }
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('beforeunload', onBeforeUnload)
   unlistenClose?.()
+  if (syncTimer !== null) window.clearInterval(syncTimer)
+  if (initialSyncTimer !== null) window.clearTimeout(initialSyncTimer)
 })
 </script>
 
 <template>
-  <div class="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
+  <div
+    class="app-root flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground"
+  >
     <TabBar />
     <Toolbar />
-    <div class="flex min-h-0 flex-1">
+    <div class="app-main flex min-h-0 flex-1">
       <Sidebar />
       <EditorPane />
     </div>
     <StatusBar />
+    <SettingsModal />
+    <CommandPalette />
+    <UpdateDialog />
+    <ToastHost />
   </div>
 </template>

@@ -1,3 +1,8 @@
+mod attachments;
+mod sync;
+mod update;
+mod workspace;
+
 use std::path::Path;
 
 use tauri::command;
@@ -13,7 +18,7 @@ fn open_markdown(path: String) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| format!("读取文件失败：{e}"))
 }
 
-/// Write Markdown content to an absolute path chosen by the user.
+/// Write text content (Markdown, HTML export, ...) to an absolute path.
 #[command]
 fn save_markdown(path: String, content: String) -> Result<(), String> {
     let path = Path::new(&path);
@@ -27,7 +32,19 @@ fn save_markdown(path: String, content: String) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![open_markdown, save_markdown])
+        .invoke_handler(tauri::generate_handler![
+            open_markdown,
+            save_markdown,
+            workspace::list_workspace,
+            workspace::create_markdown_file,
+            attachments::save_attachment,
+            attachments::copy_attachment,
+            attachments::open_external,
+            attachments::reveal_in_folder,
+            update::check_update,
+            sync::webdav_test,
+            sync::webdav_sync,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

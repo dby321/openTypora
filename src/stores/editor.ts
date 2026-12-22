@@ -66,6 +66,19 @@ export const useEditorStore = defineStore('editor', () => {
     return tab
   }
 
+  function openDraftTab(title: string, content: string): Tab {
+    const tab: Tab = {
+      id: crypto.randomUUID(),
+      title,
+      path: null,
+      content,
+      dirty: true,
+    }
+    tabs.value.push(tab)
+    activeId.value = tab.id
+    return tab
+  }
+
   function closeTab(id: string) {
     const index = tabs.value.findIndex((t) => t.id === id)
     if (index === -1) return
@@ -115,6 +128,7 @@ export const useEditorStore = defineStore('editor', () => {
     recentPaths,
     newTab,
     openTab,
+    openDraftTab,
     closeTab,
     setActive,
     updateContent,

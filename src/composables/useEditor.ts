@@ -3,9 +3,14 @@ import { Editor, mergeAttributes } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from '@tiptap/markdown'
 import Image from '@tiptap/extension-image'
-import { Placeholder, CharacterCount } from '@tiptap/extensions'
-import { convertFileSrc, isTauri } from '@tauri-apps/api/core'
+import { Placeholder, CharacterCount, Focus } from '@tiptap/extensions'
+import { TableKit } from '@tiptap/extension-table'
+import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core'
 import { useEditorStore } from '../stores/editor'
+import { settings } from './useSettings'
+import { showToast } from './useToast'
+import { SearchHighlight } from '../extensions/searchHighlight'
 
 /** Shared Tiptap editor instance (single editor, one active document at a time). */
 export const editorRef = shallowRef<Editor | null>(null)
@@ -44,6 +49,17 @@ export function resolveImageSrc(src: string, basePath?: string | null): string {
   return src
 }
 
+function openLink(href: string) {
+  if (!/^(https?:|mailto:)/i.test(href)) return
+  if (isTauri()) {
+    invoke('open_external', { url: href }).catch((err) => {
+      showToast(`打开链接失败：${String(err)}`, 'error')
+    })
+  } else {
+    window.open(href, '_blank', 'noopener,noreferrer')
+  }
+}
+
 const LocalImage = Image.extend({
   renderHTML({ HTMLAttributes }) {
     const src = typeof HTMLAttributes.src === 'string' ? HTMLAttributes.src : ''
@@ -57,6 +73,91 @@ const LocalImage = Image.extend({
   },
 })
 
+function baseDirOf(path: string | null): string {
+  if (!path) return ''
+  const posix = toPosixPath(path)
+  const parts = posix.split('/')
+  parts.pop()
+  let dir = parts.join('/')
+  if (/^[a-zA-Z]:$/.test(dir)) dir += '/'
+  if (dir === '' && posix.startsWith('/')) dir = '/'
+  return dir
+}
+
+function mimeToExt(type: string): string {
+  const map: Record<string, string> = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/gif': 'gif',
+    'image/webp': 'webp',
+    'image/bmp': 'bmp',
+    'image/svg+xml': 'svg',
+  }
+  return map[type] ?? 'png'
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = String(reader.result ?? '')
+      const index = result.indexOf(',')
+      resolve(index >= 0 ? result.slice(index + 1) : result)
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('读取图片失败'))
+    reader.readAsDataURL(file)
+  })
+}
+
+async function insertPastedImages(files: File[]) {
+  const editor = editorRef.value
+  if (!editor) return
+  const tab = useEditorStore().activeTab
+  const dir = baseDirOf(tab?.path ?? null)
+  for (const file of files) {
+    try {
+      const ext = mimeToExt(file.type)
+      const base64 = await fileToBase64(file)
+      let src = ''
+      if (isTauri() && dir) {
+        const fileName = `image-${Date.now()}-${Math.floor(Math.random() * 1000)}.${ext}`
+        src = await invoke<string>('save_attachment', {
+          baseDir: dir,
+          folder: 'assets',
+          fileName,
+          dataBase64: base64,
+        })
+      } else {
+        src = `data:${file.type || 'image/png'};base64,${base64}`
+      }
+      const alt = file.name && !/^image\./i.test(file.name) ? file.name.replace(/\.[^.]+$/, '') : ''
+      editorRef.value?.chain().focus().setImage({ src, alt }).run()
+    } catch (err) {
+      showToast(`粘贴图片失败：${typeof err === 'string' ? err : String(err)}`, 'error')
+    }
+  }
+}
+
+function centerSelection() {
+  if (!settings.typewriterMode || sourceMode.value) return
+  const editor = editorRef.value
+  const container = document.getElementById('editor-scroll')
+  if (!editor || !container) return
+  const { from, to } = editor.state.selection
+  if (from !== to) return
+  try {
+    const coords = editor.view.coordsAtPos(from)
+    const rect = container.getBoundingClientRect()
+    const center = rect.top + rect.height / 2
+    if (coords.top < rect.top + 60 || coords.bottom > rect.bottom - 60) {
+      container.scrollTop += coords.top - center
+    }
+  } catch {
+    // 编辑器尚未布局时忽略
+  }
+}
+
 export function initEditor() {
   if (initialized) return
   initialized = true
@@ -65,8 +166,15 @@ export function initEditor() {
 
   const editor = new Editor({
     extensions: [
-      StarterKit,
+      StarterKit.configure({
+        link: { openOnClick: false, autolink: true },
+      }),
       LocalImage.configure({ allowBase64: true }),
+      TableKit.configure({ table: { resizable: false } }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      Focus.configure({ className: 'has-focus', mode: 'shallowest' }),
+      SearchHighlight,
       Placeholder.configure({
         placeholder: '开始输入……支持 Markdown 快捷语法（# 标题、**粗体**、- 列表、> 引用）',
       }),
@@ -81,7 +189,29 @@ export function initEditor() {
     editorProps: {
       attributes: {
         class: 'tiptap-prose focus:outline-none',
-        spellcheck: 'false',
+        spellcheck: settings.spellcheck ? 'true' : 'false',
+      },
+      handleClick(_view, _pos, event) {
+        const target = event.target as HTMLElement | null
+        const anchor = target?.closest('a')
+        if (!anchor) return false
+        event.preventDefault()
+        if (event.ctrlKey || event.metaKey) {
+          const href = anchor.getAttribute('href') ?? ''
+          openLink(href)
+        }
+        return true
+      },
+      handlePaste(_view, event) {
+        const items = Array.from(event.clipboardData?.items ?? [])
+        const files = items
+          .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+          .map((item) => item.getAsFile())
+          .filter((file): file is File => file !== null)
+        if (files.length === 0) return false
+        event.preventDefault()
+        void insertPastedImages(files)
+        return true
       },
     },
     onUpdate: () => {
@@ -93,6 +223,14 @@ export function initEditor() {
   })
 
   editorRef.value = editor
+  editor.on('selectionUpdate', centerSelection)
+
+  watch(
+    () => settings.spellcheck,
+    (enabled) => {
+      editorRef.value?.view.dom.setAttribute('spellcheck', enabled ? 'true' : 'false')
+    },
+  )
 
   // Whenever the active document changes, push its markdown into the editor.
   watch(

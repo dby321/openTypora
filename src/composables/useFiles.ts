@@ -2,20 +2,25 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { confirm, open, save } from '@tauri-apps/plugin-dialog'
 import { useEditorStore, type Tab } from '../stores/editor'
-import { getMarkdown, loadMarkdown } from './useEditor'
+import { getMarkdown, loadMarkdown, sourceMode, sourceText } from './useEditor'
+import { APP_NAME } from '../constants'
 
 const MD_FILTERS = [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }]
-const APP_NAME = 'openTypora'
 
-function baseName(path: string): string {
+export function baseName(path: string): string {
   return path.split(/[\\/]/).pop() || path
 }
 
-function setTitle(title: string) {
+export function setWindowTitle(title: string) {
   if (!isTauri()) return
   getCurrentWindow()
     .setTitle(`${title} - ${APP_NAME}`)
     .catch(() => {})
+}
+
+export function updateWindowTitle() {
+  const store = useEditorStore()
+  setWindowTitle(store.activeTab?.title ?? '未命名.md')
 }
 
 async function loadPath(path: string) {
@@ -24,7 +29,7 @@ async function loadPath(path: string) {
   const tab = store.openTab(baseName(path), path, markdown)
   store.addRecent(path)
   loadMarkdown(markdown)
-  setTitle(tab.title)
+  setWindowTitle(tab.title)
 }
 
 export async function openFile() {
@@ -47,7 +52,7 @@ export function newFile() {
   const store = useEditorStore()
   const tab = store.newTab()
   loadMarkdown('')
-  setTitle(tab.title)
+  setWindowTitle(tab.title)
 }
 
 export async function confirmDiscard(tab: Tab): Promise<boolean> {
@@ -70,7 +75,7 @@ export async function closeTab(id: string) {
   if (!tab) return
   if (!(await confirmDiscard(tab))) return
   store.closeTab(id)
-  setTitle(store.activeTab?.title ?? '未命名.md')
+  updateWindowTitle()
 }
 
 async function doSave(saveAs: boolean) {
@@ -85,12 +90,14 @@ async function doSave(saveAs: boolean) {
     path = chosen
   }
 
-  const content = getMarkdown()
+  let content = getMarkdown()
+  if (sourceMode.value) content = sourceText.value
   await invoke('save_markdown', { path, content })
   store.setPath(tab.id, path, baseName(path))
   store.setDirty(tab.id, false)
+  store.updateContent(tab.id, content)
   store.addRecent(path)
-  setTitle(baseName(path))
+  setWindowTitle(baseName(path))
 }
 
 export function saveFile() {
@@ -99,4 +106,8 @@ export function saveFile() {
 
 export function saveFileAs() {
   return doSave(true)
+}
+
+export function setSourceModeSafe(enabled: boolean) {
+  setSourceMode(enabled)
 }

@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { isTauri } from '@tauri-apps/api/core'
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { editorRef, sourceMode, toPosixPath, toggleSourceMode } from '../composables/useEditor'
 import { openFile, saveFile, saveFileAs } from '../composables/useFiles'
 import { isDark, toggleTheme } from '../composables/useTheme'
+import { openFind } from '../composables/useSearch'
+import { exportHtml, exportPdf } from '../composables/useExport'
+import { openSettings } from '../composables/useSettings'
+import { showToast } from '../composables/useToast'
+import { useEditorStore } from '../stores/editor'
 
 const IMAGE_FILTERS = [
   { name: '图片', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'] },
@@ -12,15 +17,23 @@ const IMAGE_FILTERS = [
 
 const tick = ref(0)
 let bound: ((...args: unknown[]) => void) | null = null
+const store = useEditorStore()
+const showExportMenu = ref(false)
+
+function closeExportMenu() {
+  showExportMenu.value = false
+}
 
 onMounted(() => {
   bound = () => {
     tick.value++
   }
   editorRef.value?.on('transaction', bound)
+  document.addEventListener('click', closeExportMenu)
 })
 onUnmounted(() => {
   if (bound) editorRef.value?.off('transaction', bound)
+  document.removeEventListener('click', closeExportMenu)
 })
 
 function active(name: string, args?: Record<string, unknown>): boolean {
@@ -93,13 +106,41 @@ function submitImage() {
   insertImage(imageSrc.value, imageAlt.value)
 }
 
+function baseDirOfFile(path: string): string {
+  const posix = toPosixPath(path)
+  const parts = posix.split('/')
+  parts.pop()
+  let dir = parts.join('/')
+  if (/^[a-zA-Z]:$/.test(dir)) dir += '/'
+  if (dir === '' && posix.startsWith('/')) dir = '/'
+  return dir
+}
+
 async function pickLocalImage() {
   if (!isTauri()) return
   const path = await openDialog({ filters: IMAGE_FILTERS, multiple: false })
   if (typeof path !== 'string') return
   const normalized = toPosixPath(path)
   const fallbackAlt = normalized.split('/').pop()?.replace(/\.[^.]+$/, '') ?? ''
-  insertImage(normalized, imageAlt.value.trim() || fallbackAlt)
+  const alt = imageAlt.value.trim() || fallbackAlt
+  const tab = store.activeTab
+  if (tab?.path) {
+    try {
+      const dir = baseDirOfFile(tab.path)
+      if (dir) {
+        const relative = await invoke<string>('copy_attachment', {
+          baseDir: dir,
+          folder: 'assets',
+          sourcePath: path,
+        })
+        insertImage(relative, alt)
+        return
+      }
+    } catch (err) {
+      showToast(`复制图片失败：${typeof err === 'string' ? err : String(err)}`, 'error')
+    }
+  }
+  insertImage(normalized, alt)
 }
 
 function onDialogKeydown(event: KeyboardEvent) {
@@ -110,10 +151,23 @@ function onDialogKeydown(event: KeyboardEvent) {
     submitImage()
   }
 }
+
+async function runExportHtml() {
+  showExportMenu.value = false
+  await exportHtml()
+}
+
+async function runExportPdf() {
+  showExportMenu.value = false
+  await exportPdf()
+}
 </script>
 
 <template>
-  <div class="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-background px-3">
+  <div
+    data-print="hide"
+    class="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-background px-3"
+  >
     <button class="tool-btn" title="打开 (Ctrl+O)" @click="openFile">打开</button>
     <button class="tool-btn" title="保存 (Ctrl+S)" @click="saveFile">保存</button>
     <button class="tool-btn" title="另存为 (Ctrl+Shift+S)" @click="saveFileAs">另存为</button>
@@ -189,6 +243,14 @@ function onDialogKeydown(event: KeyboardEvent) {
       </button>
       <button
         class="tool-btn"
+        :class="{ 'tool-btn-active': active('taskList') }"
+        title="任务列表"
+        @click="run((e) => e.chain().focus().toggleTaskList().run())"
+      >
+        任务
+      </button>
+      <button
+        class="tool-btn"
         :class="{ 'tool-btn-active': active('blockquote') }"
         title="引用"
         @click="run((e) => e.chain().focus().toggleBlockquote().run())"
@@ -206,7 +268,7 @@ function onDialogKeydown(event: KeyboardEvent) {
       <button
         class="tool-btn"
         :class="{ 'tool-btn-active': active('link') }"
-        title="链接"
+        title="链接 (Ctrl+点击打开)"
         @click="setLink"
       >
         链接
@@ -218,10 +280,55 @@ function onDialogKeydown(event: KeyboardEvent) {
       >
         —
       </button>
-      <button class="tool-btn" title="插入图片" @click="openImageDialog">图片</button>
+      <button
+        class="tool-btn"
+        title="插入表格"
+        @click="
+          run((e) =>
+            e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+          )
+        "
+      >
+        表格
+      </button>
+      <button class="tool-btn" title="插入图片（也支持直接粘贴图片）" @click="openImageDialog">
+        图片
+      </button>
     </template>
 
     <div class="ml-auto flex items-center gap-1">
+      <button class="tool-btn" title="查找与替换 (Ctrl+F / Ctrl+H)" @click="openFind('find')">
+        查找
+      </button>
+      <div class="relative">
+        <button
+          class="tool-btn"
+          title="导出文档"
+          @click.stop="showExportMenu = !showExportMenu"
+        >
+          导出 ▾
+        </button>
+        <div
+          v-if="showExportMenu"
+          class="absolute right-0 top-full z-40 mt-1 w-36 rounded-md border border-border bg-background py-1 shadow-lg"
+          @click.stop
+        >
+          <button
+            type="button"
+            class="block w-full px-3 py-1.5 text-left text-xs text-foreground hover:bg-panel"
+            @click="runExportHtml"
+          >
+            导出为 HTML…
+          </button>
+          <button
+            type="button"
+            class="block w-full px-3 py-1.5 text-left text-xs text-foreground hover:bg-panel"
+            @click="runExportPdf"
+          >
+            导出为 PDF / 打印
+          </button>
+        </div>
+      </div>
       <button
         class="tool-btn"
         :class="{ 'tool-btn-active': sourceMode }"
@@ -237,6 +344,7 @@ function onDialogKeydown(event: KeyboardEvent) {
       >
         {{ isDark ? '浅色' : '深色' }}
       </button>
+      <button class="tool-btn" title="设置与主题 (Ctrl+,)" @click="openSettings()">设置</button>
     </div>
 
     <div
