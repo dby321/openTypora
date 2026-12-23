@@ -3,7 +3,14 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useEditorStore } from '../stores/editor'
 import { editorRef, sourceMode, sourceText } from '../composables/useEditor'
 import { openSettings, settings } from '../composables/useSettings'
-import { syncError, syncStatusText, syncStatusTitle, syncSummary, syncing } from '../composables/useSync'
+import {
+  isSyncConfigured,
+  syncError,
+  syncStatusText,
+  syncStatusTitle,
+  syncSummary,
+  syncing,
+} from '../composables/useSync'
 import { revealInFolder } from '../composables/useBrowser'
 import AppIcon from './AppIcon.vue'
 
@@ -93,7 +100,7 @@ const selectionCount = computed(() => {
 })
 const tab = computed(() => store.activeTab)
 const syncDotColor = computed(() => {
-  if (!settings.sync.remoteUrl || !settings.sync.localDir) return 'var(--muted)'
+  if (!settings.sync.enabled || !isSyncConfigured.value) return 'var(--muted)'
   if (syncing.value) return '#f59e0b'
   if (syncError.value && !syncSummary.value) return '#ef4444'
   if (syncSummary.value?.errors.length) return '#f59e0b'

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
-import mermaid from 'mermaid'
 import { isDark } from '../composables/useTheme'
 import { settings } from '../composables/useSettings'
+import { renderMermaidDiagram } from '../utils/mermaid'
 
 const props = defineProps(nodeViewProps)
 const code = computed(() => String(props.node.attrs.code ?? ''))
@@ -12,7 +12,6 @@ const draft = ref('')
 const svg = ref('')
 const error = ref('')
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
-let counter = 0
 let renderToken = 0
 
 async function renderDiagram() {
@@ -24,15 +23,9 @@ async function renderDiagram() {
     return
   }
   try {
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      theme: isDark.value ? 'dark' : 'default',
-      fontFamily: 'inherit',
-    })
-    const result = await mermaid.render(`opentypora-mermaid-${++counter}`, source)
+    const rendered = await renderMermaidDiagram(source, isDark.value)
     if (token !== renderToken) return
-    svg.value = result.svg
+    svg.value = rendered
     error.value = ''
   } catch (err) {
     if (token !== renderToken) return
@@ -50,6 +43,7 @@ function startEdit() {
 
 function cancel() {
   editing.value = false
+  void renderDiagram()
 }
 
 function commit() {
@@ -57,16 +51,63 @@ function commit() {
   const value = draft.value
   editing.value = false
   if (value !== code.value) props.updateAttributes({ code: value })
+  else void renderDiagram()
+}
+
+function handleTab(shiftKey: boolean) {
+  const el = textareaRef.value
+  if (!el) return
+  const value = draft.value
+  const start = el.selectionStart
+  const end = el.selectionEnd
+  if (shiftKey) {
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1
+    const match = /^ {1,2}/.exec(value.slice(lineStart))
+    if (!match) return
+    const remove = match[0].length
+    draft.value = value.slice(0, lineStart) + value.slice(lineStart + remove)
+    nextTick(() => {
+      const target = textareaRef.value
+      if (!target) return
+      target.selectionStart = Math.max(lineStart, start - remove)
+      target.selectionEnd = Math.max(lineStart, end - remove)
+    })
+    return
+  }
+  draft.value = value.slice(0, start) + '  ' + value.slice(end)
+  nextTick(() => {
+    const target = textareaRef.value
+    if (!target) return
+    target.selectionStart = target.selectionEnd = start + 2
+  })
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return
+  if (event.key === 'Tab') {
+    event.preventDefault()
+    handleTab(event.shiftKey)
+    return
+  }
   if (event.key === 'Escape') {
     event.preventDefault()
+    event.stopPropagation()
     cancel()
   } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
     event.preventDefault()
     commit()
+  } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    // Commit the draft first, then let the global save shortcut run.
+    commit()
   }
+}
+
+function onBlur(event: FocusEvent) {
+  if (!editing.value) return
+  const next = event.relatedTarget as Node | null
+  const root = textareaRef.value?.closest('.mermaid-node')
+  if (next && root?.contains(next)) return
+  commit()
 }
 
 watch(code, () => {
@@ -91,12 +132,16 @@ onBeforeUnmount(() => {
   <NodeViewWrapper class="mermaid-node" contenteditable="false">
     <div class="mermaid-header">
       <span class="diagram-label">Mermaid 图表</span>
+      <span v-if="editing" class="mermaid-edit-hint">
+        Tab 缩进 · Ctrl+Enter 完成 · Esc 取消
+      </span>
       <div class="flex items-center gap-1.5">
         <button
           v-if="editing"
           type="button"
           class="mini-btn"
-          @click="cancel"
+          @mousedown.prevent.stop
+          @click.stop="cancel"
         >
           取消
         </button>
@@ -104,7 +149,8 @@ onBeforeUnmount(() => {
           v-if="editing"
           type="button"
           class="mini-btn mini-btn-primary"
-          @click="commit"
+          @mousedown.prevent.stop
+          @click.stop="commit"
         >
           完成
         </button>
@@ -113,7 +159,8 @@ onBeforeUnmount(() => {
           type="button"
           class="mini-btn"
           title="编辑 Mermaid 源码"
-          @click="startEdit"
+          @mousedown.prevent.stop
+          @click.stop="startEdit"
         >
           编辑源码
         </button>
@@ -128,6 +175,7 @@ onBeforeUnmount(() => {
       spellcheck="false"
       @input="draft = ($event.target as HTMLTextAreaElement).value"
       @keydown="onKeydown"
+      @blur="onBlur"
     ></textarea>
     <div v-else class="mermaid-output" @dblclick="startEdit">
       <div v-if="error" class="mermaid-error">

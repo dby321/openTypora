@@ -106,6 +106,8 @@ pub fn run() {
             update::check_update,
             sync::webdav_test,
             sync::webdav_sync,
+            sync::cloud_folder_test,
+            sync::cloud_folder_sync,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

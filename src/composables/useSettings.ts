@@ -19,10 +19,15 @@ export interface PdfSettings {
   printBackground: boolean
 }
 
+export type SyncProvider = 'webdav' | 'quark' | 'baidu'
+
 export interface SyncSettings {
+  enabled: boolean
+  provider: SyncProvider
   remoteUrl: string
   username: string
   password: string
+  cloudDir: string
   remoteDir: string
   localDir: string
   autoSync: boolean
@@ -56,14 +61,21 @@ export interface Settings {
 const STORAGE_KEY = 'opentypora-settings'
 
 const DEFAULT_SYNC: SyncSettings = {
+  enabled: false,
+  provider: 'webdav',
   remoteUrl: '',
   username: '',
   password: '',
+  cloudDir: '',
   remoteDir: 'openTypora',
   localDir: '',
   autoSync: false,
   syncInterval: 15,
   propagateDeletes: false,
+}
+
+function asSyncProvider(value: unknown): SyncProvider {
+  return value === 'quark' || value === 'baidu' ? value : 'webdav'
 }
 
 const DEFAULT_PDF: PdfSettings = {
@@ -190,9 +202,12 @@ function loadSettings(): Settings {
         printBackground: asBoolean(pdfData.printBackground, DEFAULT_PDF.printBackground),
       },
       sync: {
+        enabled: asBoolean(syncData.enabled, false),
+        provider: asSyncProvider(syncData.provider),
         remoteUrl: typeof syncData.remoteUrl === 'string' ? syncData.remoteUrl : '',
         username: typeof syncData.username === 'string' ? syncData.username : '',
         password: typeof syncData.password === 'string' ? syncData.password : '',
+        cloudDir: typeof syncData.cloudDir === 'string' ? syncData.cloudDir : '',
         remoteDir:
           typeof syncData.remoteDir === 'string' && syncData.remoteDir.trim() !== ''
             ? syncData.remoteDir

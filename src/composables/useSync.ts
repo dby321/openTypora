@@ -54,11 +54,22 @@ function errorMessage(err: unknown): string {
   return String(err)
 }
 
-export const isSyncConfigured = computed(
-  () => settings.sync.remoteUrl.trim() !== '' && settings.sync.localDir.trim() !== '',
-)
+export const syncProviderLabel = computed(() => {
+  if (settings.sync.provider === 'quark') return '夸克网盘'
+  if (settings.sync.provider === 'baidu') return '百度网盘'
+  return 'WebDAV'
+})
+
+export const isSyncConfigured = computed(() => {
+  if (settings.sync.localDir.trim() === '') return false
+  if (settings.sync.provider === 'webdav') {
+    return settings.sync.remoteUrl.trim() !== ''
+  }
+  return settings.sync.cloudDir.trim() !== ''
+})
 
 export const syncStatusText = computed(() => {
+  if (!settings.sync.enabled) return '云同步已关闭'
   if (!isSyncConfigured.value) return '未配置同步'
   if (syncing.value) return '同步中…'
   if (syncError.value && !syncSummary.value) return '同步失败'
@@ -68,7 +79,8 @@ export const syncStatusText = computed(() => {
 })
 
 export const syncStatusTitle = computed(() => {
-  if (!isSyncConfigured.value) return '点击配置 WebDAV 云同步'
+  if (!settings.sync.enabled) return '云同步默认关闭，点击在设置中开启'
+  if (!isSyncConfigured.value) return `点击配置 ${syncProviderLabel.value} 云同步`
   if (syncing.value) return '正在同步…'
   if (syncError.value) return `同步失败：${syncError.value}`
   if (syncSummary.value) {
@@ -85,6 +97,12 @@ export const syncStatusTitle = computed(() => {
 })
 
 export async function testConnection(): Promise<boolean> {
+  if (!settings.sync.enabled) {
+    testOk.value = ''
+    testError.value = '请先在设置中开启云同步'
+    showToast(testError.value, 'info')
+    return false
+  }
   if (!isTauri()) {
     testError.value = '连接测试仅在桌面端可用'
     testOk.value = ''
@@ -95,11 +113,18 @@ export async function testConnection(): Promise<boolean> {
   testOk.value = ''
   testError.value = ''
   try {
-    const message = await invoke<string>('webdav_test', {
-      url: settings.sync.remoteUrl,
-      username: settings.sync.username,
-      password: settings.sync.password,
-    })
+    const message =
+      settings.sync.provider === 'webdav'
+        ? await invoke<string>('webdav_test', {
+            url: settings.sync.remoteUrl,
+            username: settings.sync.username,
+            password: settings.sync.password,
+          })
+        : await invoke<string>('cloud_folder_test', {
+            cloudDir: settings.sync.cloudDir,
+            remoteDir: settings.sync.remoteDir,
+            provider: settings.sync.provider,
+          })
     testOk.value = message
     showToast(message, 'success')
     return true
@@ -114,27 +139,49 @@ export async function testConnection(): Promise<boolean> {
 
 export async function runSync(options: { silent?: boolean } = {}): Promise<SyncSummary | null> {
   if (syncing.value) return null
+  if (!settings.sync.enabled) {
+    if (!options.silent) showToast('云同步已在设置中关闭，请先开启', 'info')
+    return null
+  }
   if (!isTauri()) {
     if (!options.silent) showToast('云同步仅在桌面端可用', 'error')
     return null
   }
   if (!isSyncConfigured.value) {
-    if (!options.silent) showToast('请先在设置中填写 WebDAV 地址并选择本地同步目录', 'error')
+    if (!options.silent) {
+      showToast(
+        settings.sync.provider === 'webdav'
+          ? '请先在设置中填写 WebDAV 地址并选择本地同步目录'
+          : `请先在设置中选择${syncProviderLabel.value}同步目录与本地同步目录`,
+        'error',
+      )
+    }
     return null
   }
   syncing.value = true
   syncError.value = ''
   try {
-    const result = await invoke<SyncSummary>('webdav_sync', {
-      config: {
-        localDir: settings.sync.localDir,
-        remoteUrl: settings.sync.remoteUrl,
-        username: settings.sync.username,
-        password: settings.sync.password,
-        remoteDir: settings.sync.remoteDir,
-        propagateDeletes: settings.sync.propagateDeletes,
-      },
-    })
+    const config =
+      settings.sync.provider === 'webdav'
+        ? {
+            localDir: settings.sync.localDir,
+            remoteUrl: settings.sync.remoteUrl,
+            username: settings.sync.username,
+            password: settings.sync.password,
+            remoteDir: settings.sync.remoteDir,
+            propagateDeletes: settings.sync.propagateDeletes,
+          }
+        : {
+            localDir: settings.sync.localDir,
+            cloudDir: settings.sync.cloudDir,
+            provider: settings.sync.provider,
+            remoteDir: settings.sync.remoteDir,
+            propagateDeletes: settings.sync.propagateDeletes,
+          }
+    const result = await invoke<SyncSummary>(
+      settings.sync.provider === 'webdav' ? 'webdav_sync' : 'cloud_folder_sync',
+      { config },
+    )
     syncSummary.value = result
     persistResult()
     if (!options.silent || result.conflicts > 0 || result.errors.length > 0) {

@@ -81,6 +81,7 @@ const ICONS: Record<string, string> = {
   paste: '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 13h6M9 17h4"/>',
   'select-all': '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="4 3"/><path d="m8 12 2.5 2.5L16 9.5"/>',
   'clear-format': '<path d="m7 21-4-4L15 5a2.8 2.8 0 0 1 4 4L7 21z"/><path d="m11 9 4 4"/><path d="M5 21h14"/>',
+  'book-open': '<path d="M12 6C10 4.2 7 3.7 3 4.2v13.9c4-.5 7 0 9 1.8 2-1.8 5-2.3 9-1.8V4.2C17 3.7 14 4.2 12 6z"/><path d="M12 6v13.9"/>',
 }
 
 withDefaults(

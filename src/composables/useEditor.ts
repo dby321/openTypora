@@ -240,7 +240,7 @@ export function initEditor() {
       Annotation,
       XMindBlock,
       Placeholder.configure({
-        placeholder: '开始输入……支持 Markdown 快捷语法（# 标题、**粗体**、- 列表、> 引用、$公式$、==高亮==）',
+        placeholder: '开始输入……支持 Markdown 快捷语法；输入 / 打开命令菜单，或点击工具栏教程按钮快速上手',
       }),
       CharacterCount,
       Markdown.configure({

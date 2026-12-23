@@ -676,6 +676,16 @@ button:disabled {
   font-weight: 600;
   letter-spacing: 0.02em;
 }
+.tiptap-prose .mermaid-edit-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--muted);
+}
 .tiptap-prose .mermaid-output {
   padding: 1rem;
   overflow-x: auto;

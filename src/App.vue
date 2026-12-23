@@ -45,6 +45,7 @@ import MathDialog from './components/MathDialog.vue'
 import AnnotationDialog from './components/AnnotationDialog.vue'
 import ContextMenu from './components/ContextMenu.vue'
 import SlashMenu from './components/SlashMenu.vue'
+import TutorialModal from './components/TutorialModal.vue'
 import ImageLightbox from './components/ImageLightbox.vue'
 import MindMapEditor from './components/mindmap/MindMapEditor.vue'
 import { mindmapOpen } from './composables/useMindmap'
@@ -74,16 +75,18 @@ function restartAutoSync() {
     window.clearInterval(syncTimer)
     syncTimer = null
   }
-  if (!settings.sync.autoSync) return
+  if (!settings.sync.enabled || !settings.sync.autoSync) return
   const ms = Math.max(1, Math.floor(settings.sync.syncInterval)) * 60 * 1000
   syncTimer = window.setInterval(() => {
     void runSync({ silent: true })
   }, ms)
 }
 
-watch(() => [settings.sync.autoSync, settings.sync.syncInterval], restartAutoSync, {
-  immediate: true,
-})
+watch(
+  () => [settings.sync.enabled, settings.sync.autoSync, settings.sync.syncInterval],
+  restartAutoSync,
+  { immediate: true },
+)
 
 watch(isMobile, (mobile) => {
   if (!mobile) sidebarMobileOpen.value = false
@@ -231,7 +234,7 @@ onMounted(async () => {
   void initViewState()
   autoCheckUpdateOnStartup()
 
-  if (isTauri() && settings.sync.autoSync && isSyncConfigured.value) {
+  if (isTauri() && settings.sync.enabled && settings.sync.autoSync && isSyncConfigured.value) {
     initialSyncTimer = window.setTimeout(() => {
       void runSync({ silent: true })
     }, 3000)
@@ -273,6 +276,7 @@ onUnmounted(() => {
       <AnnotationDialog />
       <ContextMenu />
       <SlashMenu />
+      <TutorialModal />
       <ImageLightbox />
     </template>
     <ToastHost />

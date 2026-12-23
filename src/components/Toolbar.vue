@@ -27,6 +27,7 @@ import { isFullscreen, toggleFullscreen } from '../composables/useView'
 import { showMindmapEditor } from '../composables/useMindmap'
 import { startAddAnnotation } from '../composables/useAnnotations'
 import { insertXmindFileEmbed, insertXmindImage } from '../composables/useXmindEmbed'
+import { openTutorial } from '../composables/useTutorial'
 import { openSettings, settings } from '../composables/useSettings'
 import { showToast } from '../composables/useToast'
 import { useEditorStore } from '../stores/editor'
@@ -605,6 +606,13 @@ function openPdfSettings() {
       >
         <AppIcon name="code-block" :size="15" />
         <span class="hidden sm:inline">{{ sourceMode ? '所见即所得' : '源码' }}</span>
+      </button>
+      <button
+        class="icon-btn"
+        title="使用教程（Markdown / Mermaid）"
+        @click="openTutorial('markdown')"
+      >
+        <AppIcon name="book-open" :size="16" />
       </button>
       <button
         class="icon-btn"

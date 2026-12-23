@@ -48,7 +48,9 @@ function openMenuAt(clientX: number, clientY: number) {
 
 function onContextMenu(event: MouseEvent) {
   const target = event.target as HTMLElement | null
-  if (!target || !target.closest('.ProseMirror')) return
+  if (!target) return
+  if (target.closest('textarea, input, select')) return
+  if (!target.closest('.ProseMirror')) return
   const editor = editorRef.value
   if (!editor || sourceMode.value) return
   event.preventDefault()

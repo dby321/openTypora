@@ -3,7 +3,6 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { save } from '@tauri-apps/plugin-dialog'
 import katex from 'katex'
 import katexCss from 'katex/dist/katex.min.css?raw'
-import mermaid from 'mermaid'
 import { useEditorStore } from '../stores/editor'
 import { editorRef, setSourceMode, sourceMode, sourceText } from './useEditor'
 import { currentPalette, isDark } from './useTheme'
@@ -16,6 +15,7 @@ import {
   renderXmindSvg,
   resolveXmindPath,
 } from '../mindmap/embed'
+import { renderMermaidDiagram } from '../utils/mermaid'
 
 function escapeHtml(text: string): string {
   return text
@@ -33,8 +33,6 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, '')
   return base || 'section'
 }
-
-let exportMermaidCounter = 0
 
 async function renderSpecialHtml(
   bodyHtml: string,
@@ -105,15 +103,10 @@ async function renderSpecialHtml(
   for (const el of Array.from(doc.querySelectorAll('[data-mermaid]'))) {
     const code = el.getAttribute('data-code') || el.textContent || ''
     try {
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: 'strict',
-        theme: isDark.value ? 'dark' : 'default',
-      })
-      const result = await mermaid.render(`opentypora-export-${++exportMermaidCounter}`, code)
+      const svg = await renderMermaidDiagram(code, isDark.value, 'opentypora-export')
       const wrapper = doc.createElement('div')
       wrapper.className = 'mermaid-diagram'
-      wrapper.innerHTML = result.svg
+      wrapper.innerHTML = svg
       el.replaceWith(wrapper)
     } catch {
       const pre = doc.createElement('pre')

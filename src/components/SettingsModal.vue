@@ -182,6 +182,20 @@ async function chooseSyncFolder() {
   if (typeof chosen === 'string') settings.sync.localDir = chosen
 }
 
+async function chooseCloudFolder() {
+  if (!isTauri()) {
+    showToast('目录选择仅在桌面端可用', 'error')
+    return
+  }
+  const label = settings.sync.provider === 'quark' ? '夸克网盘' : '百度网盘'
+  const chosen = await open({
+    directory: true,
+    multiple: false,
+    title: `选择${label}本地同步目录`,
+  })
+  if (typeof chosen === 'string') settings.sync.cloudDir = chosen
+}
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && settingsOpen.value) closeSettings()
 }
@@ -590,145 +604,273 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           <!-- 云同步 -->
           <section v-else-if="settingsTab === 'sync'" class="flex flex-col gap-4">
             <p class="rounded-md border border-border bg-panel px-3 py-2 text-[11px] leading-relaxed text-muted">
-              支持坚果云、Nextcloud、OwnCloud 等任意 WebDAV 服务。将本地目录中的 Markdown 与常见图片和远程目录双向同步，同一账号在多台设备间共享文档。WebDAV 凭据仅保存在本机设置中。
+              云同步默认关闭。开启后可将本地目录中的 Markdown、图片与 .xmind 思维导图同步到 WebDAV（坚果云、Nextcloud、OwnCloud 等）、夸克网盘或百度网盘，并在多台设备间共享文档。凭据与网盘目录仅保存在本机设置中。
             </p>
-            <div>
-              <label class="field-label" for="sync-url">WebDAV 地址</label>
-              <input
-                id="sync-url"
-                v-model.trim="settings.sync.remoteUrl"
-                class="input-base mt-1"
-                placeholder="https://dav.jianguoyun.com/dav/"
-                spellcheck="false"
-              />
-            </div>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label class="field-label" for="sync-user">用户名</label>
-                <input
-                  id="sync-user"
-                  v-model.trim="settings.sync.username"
-                  class="input-base mt-1"
-                  placeholder="账号或邮箱"
-                  spellcheck="false"
-                />
-              </div>
-              <div>
-                <label class="field-label" for="sync-pass">密码 / 应用密码</label>
-                <input
-                  id="sync-pass"
-                  v-model="settings.sync.password"
-                  type="password"
-                  class="input-base mt-1"
-                  placeholder="推荐使用应用密码"
-                  spellcheck="false"
-                />
-              </div>
-            </div>
-            <div>
-              <label class="field-label" for="sync-remote-dir">远程目录</label>
-              <input
-                id="sync-remote-dir"
-                v-model.trim="settings.sync.remoteDir"
-                class="input-base mt-1"
-                placeholder="openTypora"
-                spellcheck="false"
-              />
-            </div>
-            <div>
-              <label class="field-label" for="sync-local-dir">本地同步目录</label>
-              <div class="mt-1 flex gap-2">
-                <input
-                  id="sync-local-dir"
-                  v-model="settings.sync.localDir"
-                  class="input-base flex-1"
-                  placeholder="选择本地文件夹"
-                  spellcheck="false"
-                />
-                <button type="button" class="btn-base shrink-0" @click="chooseSyncFolder">
-                  选择…
-                </button>
-              </div>
-            </div>
+            <label class="toggle-row">
+              <span>
+                <span class="block text-sm">开启云同步</span>
+                <span class="block text-xs text-muted">默认关闭；开启后可配置同步方式并手动或自动双向同步</span>
+              </span>
+              <ToggleSwitch v-model="settings.sync.enabled" />
+            </label>
 
-            <div class="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                class="btn-base"
-                :disabled="testing || syncing"
-                @click="testConnection()"
+            <template v-if="settings.sync.enabled">
+              <div>
+                <div class="field-label">同步方式</div>
+                <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <button
+                    type="button"
+                    class="rounded-xl border px-3 py-2.5 text-left transition-colors"
+                    :class="
+                      settings.sync.provider === 'webdav'
+                        ? 'border-primary bg-[var(--primary-soft)]'
+                        : 'border-border bg-background hover:border-muted'
+                    "
+                    :aria-pressed="settings.sync.provider === 'webdav'"
+                    @click="settings.sync.provider = 'webdav'"
+                  >
+                    <span
+                      class="flex items-center gap-1.5 text-sm font-medium"
+                      :class="settings.sync.provider === 'webdav' ? 'text-primary' : 'text-foreground'"
+                    >
+                      <AppIcon name="cloud" :size="15" />
+                      <span>WebDAV</span>
+                    </span>
+                    <span class="mt-1 block text-[11px] leading-relaxed text-muted">
+                      坚果云、Nextcloud、OwnCloud 等
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-xl border px-3 py-2.5 text-left transition-colors"
+                    :class="
+                      settings.sync.provider === 'quark'
+                        ? 'border-primary bg-[var(--primary-soft)]'
+                        : 'border-border bg-background hover:border-muted'
+                    "
+                    :aria-pressed="settings.sync.provider === 'quark'"
+                    @click="settings.sync.provider = 'quark'"
+                  >
+                    <span
+                      class="flex items-center gap-1.5 text-sm font-medium"
+                      :class="settings.sync.provider === 'quark' ? 'text-primary' : 'text-foreground'"
+                    >
+                      <AppIcon name="cloud" :size="15" />
+                      <span>夸克网盘</span>
+                    </span>
+                    <span class="mt-1 block text-[11px] leading-relaxed text-muted">
+                      通过夸克网盘官方的本地同步目录双向同步
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-xl border px-3 py-2.5 text-left transition-colors"
+                    :class="
+                      settings.sync.provider === 'baidu'
+                        ? 'border-primary bg-[var(--primary-soft)]'
+                        : 'border-border bg-background hover:border-muted'
+                    "
+                    :aria-pressed="settings.sync.provider === 'baidu'"
+                    @click="settings.sync.provider = 'baidu'"
+                  >
+                    <span
+                      class="flex items-center gap-1.5 text-sm font-medium"
+                      :class="settings.sync.provider === 'baidu' ? 'text-primary' : 'text-foreground'"
+                    >
+                      <AppIcon name="cloud" :size="15" />
+                      <span>百度网盘</span>
+                    </span>
+                    <span class="mt-1 block text-[11px] leading-relaxed text-muted">
+                      通过百度网盘官方的本地同步目录双向同步
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <template v-if="settings.sync.provider === 'webdav'">
+                <div>
+                  <label class="field-label" for="sync-url">WebDAV 地址</label>
+                  <input
+                    id="sync-url"
+                    v-model.trim="settings.sync.remoteUrl"
+                    class="input-base mt-1"
+                    placeholder="https://dav.jianguoyun.com/dav/"
+                    spellcheck="false"
+                  />
+                </div>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label class="field-label" for="sync-user">用户名</label>
+                    <input
+                      id="sync-user"
+                      v-model.trim="settings.sync.username"
+                      class="input-base mt-1"
+                      placeholder="账号或邮箱"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <div>
+                    <label class="field-label" for="sync-pass">密码 / 应用密码</label>
+                    <input
+                      id="sync-pass"
+                      v-model="settings.sync.password"
+                      type="password"
+                      class="input-base mt-1"
+                      placeholder="推荐使用应用密码"
+                      spellcheck="false"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label class="field-label" for="sync-remote-dir">远程目录</label>
+                  <input
+                    id="sync-remote-dir"
+                    v-model.trim="settings.sync.remoteDir"
+                    class="input-base mt-1"
+                    placeholder="openTypora"
+                    spellcheck="false"
+                  />
+                </div>
+              </template>
+
+              <template v-else>
+                <p class="rounded-md border border-border bg-panel px-3 py-2 text-[11px] leading-relaxed text-muted">
+                  {{ settings.sync.provider === 'quark' ? '夸克网盘' : '百度网盘' }}未提供通用的第三方接口，本应用通过与官方桌面客户端的「本地同步目录」双向同步：请先安装并登录官方客户端，开启文件夹同步，然后选择对应的本地同步目录，客户端会自动把改动上传到网盘。
+                </p>
+                <div>
+                  <label class="field-label" for="sync-cloud-dir">
+                    {{ settings.sync.provider === 'quark' ? '夸克网盘' : '百度网盘' }}本地同步目录
+                  </label>
+                  <div class="mt-1 flex gap-2">
+                    <input
+                      id="sync-cloud-dir"
+                      v-model="settings.sync.cloudDir"
+                      class="input-base flex-1"
+                      placeholder="选择官方客户端的本地同步目录"
+                      spellcheck="false"
+                    />
+                    <button type="button" class="btn-base shrink-0" @click="chooseCloudFolder">
+                      选择…
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label class="field-label" for="sync-remote-dir">网盘同步子目录</label>
+                  <input
+                    id="sync-remote-dir"
+                    v-model.trim="settings.sync.remoteDir"
+                    class="input-base mt-1"
+                    placeholder="openTypora"
+                    spellcheck="false"
+                  />
+                  <p class="mt-1 text-[11px] text-muted">
+                    会在网盘同步目录中创建此子目录用于存放同步文档，默认 openTypora。
+                  </p>
+                </div>
+              </template>
+
+              <div>
+                <label class="field-label" for="sync-local-dir">本地同步目录</label>
+                <div class="mt-1 flex gap-2">
+                  <input
+                    id="sync-local-dir"
+                    v-model="settings.sync.localDir"
+                    class="input-base flex-1"
+                    placeholder="选择本地文件夹"
+                    spellcheck="false"
+                  />
+                  <button type="button" class="btn-base shrink-0" @click="chooseSyncFolder">
+                    选择…
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  class="btn-base"
+                  :disabled="testing || syncing"
+                  @click="testConnection()"
+                >
+                  {{ testing ? '测试中…' : '测试连接' }}
+                </button>
+                <button
+                  type="button"
+                  class="btn-base btn-primary"
+                  :disabled="syncing || testing"
+                  @click="runSync()"
+                >
+                  {{ syncing ? '同步中…' : '立即同步' }}
+                </button>
+                <span v-if="testOk" class="text-xs text-green-600 dark:text-green-400">
+                  {{ testOk }}
+                </span>
+                <span v-if="testError" class="text-xs text-red-600 dark:text-red-400">
+                  {{ testError }}
+                </span>
+              </div>
+
+              <div
+                v-if="syncError || syncSummary"
+                class="rounded-md border border-border bg-panel px-3 py-2 text-xs"
               >
-                {{ testing ? '测试中…' : '测试连接' }}
-              </button>
-              <button
-                type="button"
-                class="btn-base btn-primary"
-                :disabled="syncing || testing"
-                @click="runSync()"
-              >
-                {{ syncing ? '同步中…' : '立即同步' }}
-              </button>
-              <span v-if="testOk" class="text-xs text-green-600 dark:text-green-400">
-                {{ testOk }}
-              </span>
-              <span v-if="testError" class="text-xs text-red-600 dark:text-red-400">
-                {{ testError }}
-              </span>
-            </div>
+                <p v-if="syncError" class="text-red-600 dark:text-red-400">
+                  同步失败：{{ syncError }}
+                </p>
+                <template v-if="syncSummary">
+                  <p class="font-medium">{{ syncSummary.syncedAt }} · {{ syncSummary.message }}</p>
+                  <ul v-if="syncSummary.conflictFiles.length" class="mt-1 list-disc pl-4 text-muted">
+                    <li v-for="file in syncSummary.conflictFiles" :key="file">
+                      冲突副本已保存：{{ file }}
+                    </li>
+                  </ul>
+                  <ul
+                    v-if="syncSummary.errors.length"
+                    class="mt-1 list-disc pl-4 text-red-600 dark:text-red-400"
+                  >
+                    <li v-for="(err, index) in syncSummary.errors.slice(0, 5)" :key="index">
+                      {{ err }}
+                    </li>
+                  </ul>
+                </template>
+              </div>
+
+              <div class="flex flex-col gap-2">
+                <label class="toggle-row">
+                  <span>
+                    <span class="block text-sm">自动同步</span>
+                    <span class="block text-xs text-muted">在后台按固定间隔自动执行双向同步</span>
+                  </span>
+                  <ToggleSwitch v-model="settings.sync.autoSync" />
+                </label>
+                <div v-if="settings.sync.autoSync" class="flex items-center gap-2 text-xs text-muted">
+                  同步间隔
+                  <input
+                    v-model.number="settings.sync.syncInterval"
+                    type="number"
+                    min="1"
+                    max="1440"
+                    class="input-base w-20"
+                  />
+                  分钟
+                </div>
+                <label class="toggle-row">
+                  <span>
+                    <span class="block text-sm">同步删除操作</span>
+                    <span class="block text-xs text-muted">
+                      开启后，一侧删除的文件会从另一侧移除；默认关闭，仅把文件重新同步回来，避免误删
+                    </span>
+                  </span>
+                  <ToggleSwitch v-model="settings.sync.propagateDeletes" />
+                </label>
+              </div>
+            </template>
 
             <div
-              v-if="syncError || syncSummary"
-              class="rounded-md border border-border bg-panel px-3 py-2 text-xs"
+              v-else
+              class="rounded-md border border-dashed border-border px-3 py-3 text-center text-xs text-muted"
             >
-              <p v-if="syncError" class="text-red-600 dark:text-red-400">
-                同步失败：{{ syncError }}
-              </p>
-              <template v-if="syncSummary">
-                <p class="font-medium">{{ syncSummary.syncedAt }} · {{ syncSummary.message }}</p>
-                <ul v-if="syncSummary.conflictFiles.length" class="mt-1 list-disc pl-4 text-muted">
-                  <li v-for="file in syncSummary.conflictFiles" :key="file">
-                    冲突副本已保存：{{ file }}
-                  </li>
-                </ul>
-                <ul
-                  v-if="syncSummary.errors.length"
-                  class="mt-1 list-disc pl-4 text-red-600 dark:text-red-400"
-                >
-                  <li v-for="(err, index) in syncSummary.errors.slice(0, 5)" :key="index">
-                    {{ err }}
-                  </li>
-                </ul>
-              </template>
-            </div>
-
-            <div class="flex flex-col gap-2">
-              <label class="toggle-row">
-                <span>
-                  <span class="block text-sm">自动同步</span>
-                  <span class="block text-xs text-muted">在后台按固定间隔自动执行双向同步</span>
-                </span>
-                <ToggleSwitch v-model="settings.sync.autoSync" />
-              </label>
-              <div v-if="settings.sync.autoSync" class="flex items-center gap-2 text-xs text-muted">
-                同步间隔
-                <input
-                  v-model.number="settings.sync.syncInterval"
-                  type="number"
-                  min="1"
-                  max="1440"
-                  class="input-base w-20"
-                />
-                分钟
-              </div>
-              <label class="toggle-row">
-                <span>
-                  <span class="block text-sm">同步删除操作</span>
-                  <span class="block text-xs text-muted">
-                    开启后，一侧删除的文件会从另一侧移除；默认关闭，仅把文件重新同步回来，避免误删
-                  </span>
-                </span>
-                <ToggleSwitch v-model="settings.sync.propagateDeletes" />
-              </label>
+              云同步已关闭。开启后可以选择 WebDAV、夸克网盘或百度网盘进行同步。
             </div>
           </section>
 

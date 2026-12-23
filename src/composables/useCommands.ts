@@ -36,6 +36,7 @@ import {
 } from './useMindmap'
 import { showAnnotationsPanel, startAddAnnotation } from './useAnnotations'
 import { insertXmindFileEmbed, insertXmindImage } from './useXmindEmbed'
+import { openTutorial } from './useTutorial'
 
 export function goToLine() {
   if (!sourceMode.value) {
@@ -117,6 +118,20 @@ export const commandItems: CommandItem[] = [
     run: () => showMindmapEditor(),
   },
   {
+    id: 'tutorial-markdown',
+    icon: 'book-open',
+    title: '打开使用教程：Markdown 入门',
+    keywords: 'tutorial help guide markdown 教程 帮助 入门',
+    run: () => openTutorial('markdown'),
+  },
+  {
+    id: 'tutorial-mermaid',
+    icon: 'book-open',
+    title: '打开使用教程：Mermaid 图表',
+    keywords: 'tutorial help guide mermaid diagram 教程 帮助 图表',
+    run: () => openTutorial('mermaid'),
+  },
+  {
     id: 'insert-xmind-embed',
     icon: 'mindmap-embed',
     title: '嵌入 XMind 思维导图文件（相对路径）…',
@@ -188,14 +203,14 @@ export const commandItems: CommandItem[] = [
     id: 'sync',
     icon: 'cloud',
     title: '云同步：立即同步',
-    keywords: 'sync webdav',
+    keywords: 'sync webdav quark baidu 夸克 百度 云同步',
     run: () => void runSync(),
   },
   {
     id: 'sync-settings',
     icon: 'cloud',
-    title: '配置 WebDAV 云同步…',
-    keywords: 'sync webdav',
+    title: '配置云同步（WebDAV / 夸克 / 百度网盘）…',
+    keywords: 'sync webdav quark baidu 夸克 百度 网盘 云同步',
     run: () => openSettings('sync'),
   },
   { id: 'update',
