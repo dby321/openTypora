@@ -64,6 +64,17 @@ function buildContext(text: string, center: number, radius = 34): string {
   return `${start > 0 ? '…' : ''}${clean.slice(start, end)}${end < clean.length ? '…' : ''}`
 }
 
+function sameAnnotations(a: AnnotationItem[], b: AnnotationItem[]): boolean {
+  return a.length === b.length && a.every((item, i) => {
+    const other = b[i]
+    return item.key === other.key && item.pos === other.pos && item.comment === other.comment && item.file === other.file && item.context === other.context && item.sourceOffset === other.sourceOffset && item.sourceLength === other.sourceLength
+  })
+}
+
+function assignAnnotationItems(items: AnnotationItem[]) {
+  if (!sameAnnotations(annotationItems.value, items)) annotationItems.value = items
+}
+
 export function refreshAnnotations() {
   const items: AnnotationItem[] = []
   if (sourceMode.value) {
@@ -100,13 +111,13 @@ export function refreshAnnotations() {
       }
       offset += line.length + 1
     }
-    annotationItems.value = items
+    assignAnnotationItems(items)
     return
   }
 
   const editor = editorRef.value
   if (!editor) {
-    annotationItems.value = []
+    assignAnnotationItems([])
     return
   }
   editor.state.doc.descendants((node, pos) => {
@@ -131,20 +142,55 @@ export function refreshAnnotations() {
       context,
     })
   })
-  annotationItems.value = items
+  assignAnnotationItems(items)
 }
 
 let initialized = false
+let annotationTimer: number | null = null
+let annotationsBoundEditor: typeof editorRef.value = null
+let stopAnnotationsWatch: (() => void) | null = null
+
+function clearAnnotationTimer() {
+  if (annotationTimer !== null) {
+    window.clearTimeout(annotationTimer)
+    annotationTimer = null
+  }
+}
+
+function scheduleAnnotationsRefresh() {
+  if (annotationTimer !== null) window.clearTimeout(annotationTimer)
+  annotationTimer = window.setTimeout(() => {
+    annotationTimer = null
+    refreshAnnotations()
+  }, 120)
+}
+
+export function destroyAnnotations() {
+  clearAnnotationTimer()
+  annotationsBoundEditor?.off('update', scheduleAnnotationsRefresh)
+  annotationsBoundEditor = null
+  stopAnnotationsWatch?.()
+  stopAnnotationsWatch = null
+  initialized = false
+}
 
 export function initAnnotations() {
   if (initialized) return
   initialized = true
-  const bind = () => refreshAnnotations()
-  editorRef.value?.on('transaction', bind)
+  annotationsBoundEditor = editorRef.value
+  annotationsBoundEditor?.on('update', scheduleAnnotationsRefresh)
   const store = useEditorStore()
-  watch([sourceMode, sourceText, () => store.activeId, () => store.activeTab?.path], () => {
+  const stopSource = watch(sourceText, () => {
+    if (sourceMode.value) scheduleAnnotationsRefresh()
+  })
+  const stopScope = watch([sourceMode, () => store.activeId, () => store.activeTab?.path], () => {
+    clearAnnotationTimer()
     refreshAnnotations()
   })
+  stopAnnotationsWatch = () => {
+    stopSource()
+    stopScope()
+  }
   refreshAnnotations()
 }
 

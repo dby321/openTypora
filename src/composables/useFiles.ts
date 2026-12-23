@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { confirm, open, save } from '@tauri-apps/plugin-dialog'
 import { useEditorStore, type Tab } from '../stores/editor'
-import { getMarkdown, loadMarkdown, sourceMode, sourceText } from './useEditor'
+import { flushEditorContent, getLiveMarkdown } from './useEditor'
 import { APP_NAME } from '../constants'
 
 const MD_FILTERS = [{ name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }]
@@ -24,11 +24,25 @@ export function updateWindowTitle() {
 }
 
 async function loadPath(path: string) {
-  const markdown = await invoke<string>('open_markdown', { path })
   const store = useEditorStore()
+  flushEditorContent()
+  const existing = store.tabs.find((t) => t.path === path)
+  if (existing) {
+    store.setActive(existing.id)
+    store.addRecent(path)
+    setWindowTitle(existing.title)
+    return
+  }
+  const markdown = await invoke<string>('open_markdown', { path })
+  const raced = store.tabs.find((t) => t.path === path)
+  if (raced) {
+    store.setActive(raced.id)
+    store.addRecent(path)
+    setWindowTitle(raced.title)
+    return
+  }
   const tab = store.openTab(baseName(path), path, markdown)
   store.addRecent(path)
-  loadMarkdown(markdown)
   setWindowTitle(tab.title)
 }
 
@@ -51,9 +65,9 @@ export async function openPath(path: string) {
 }
 
 export function newFile() {
+  flushEditorContent()
   const store = useEditorStore()
   const tab = store.newTab()
-  loadMarkdown('')
   setWindowTitle(tab.title)
 }
 
@@ -72,6 +86,7 @@ export async function confirmDiscard(tab: Tab): Promise<boolean> {
 }
 
 export async function closeTab(id: string) {
+  flushEditorContent()
   const store = useEditorStore()
   const tab = store.tabs.find((t) => t.id === id)
   if (!tab) return
@@ -92,14 +107,15 @@ async function doSave(saveAs: boolean) {
     path = chosen
   }
 
-  let content = getMarkdown()
-  if (sourceMode.value) content = sourceText.value
+  flushEditorContent()
+  const content = getLiveMarkdown()
   await invoke('save_markdown', { path, content })
   store.setPath(tab.id, path, baseName(path))
-  store.setDirty(tab.id, false)
-  store.updateContent(tab.id, content)
+  if (tab.content !== content) store.updateContent(tab.id, content)
+  const current = store.tabs.find((t) => t.id === tab.id)
+  if (current && current.content === content) store.setDirty(tab.id, false)
   store.addRecent(path)
-  setWindowTitle(baseName(path))
+  if (store.activeTab?.id === tab.id) setWindowTitle(baseName(path))
 }
 
 export function saveFile() {

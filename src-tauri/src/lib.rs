@@ -1,5 +1,6 @@
 mod ai;
 mod attachments;
+mod fs_util;
 mod sync;
 mod update;
 mod workspace;
@@ -27,7 +28,7 @@ fn save_markdown(path: String, content: String) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败：{e}"))?;
     }
-    std::fs::write(path, content).map_err(|e| format!("保存文件失败：{e}"))
+    fs_util::write_atomic(path, content.as_bytes())
 }
 
 /// Read an arbitrary UTF-8 text file (e.g. a referenced annotation document).
@@ -84,7 +85,7 @@ fn save_binary(path: String, data_base64: String) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败：{e}"))?;
     }
-    std::fs::write(path, bytes).map_err(|e| format!("保存文件失败：{e}"))
+    fs_util::write_atomic(path, &bytes)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

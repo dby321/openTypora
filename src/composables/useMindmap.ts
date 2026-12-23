@@ -7,7 +7,7 @@ import { base64ToBytes, bytesToBase64, exportXMindBytes, importXMindBytes } from
 import { markdownToMindMap, mindmapToMarkdown } from '../mindmap/markdown'
 import { buildMindmapSvg, renderMindmapPngBase64 } from '../mindmap/export'
 import { isDark } from './useTheme'
-import { editorRef, getMarkdown, loadMarkdown, sourceMode, sourceText } from './useEditor'
+import { editorRef, flushEditorContent, getMarkdown, sourceMode, sourceText } from './useEditor'
 import { updateWindowTitle } from './useFiles'
 import { showToast } from './useToast'
 import { notifyXmindChanged } from './useXmindEvents'
@@ -193,12 +193,8 @@ export function convertMindmapToMarkdownTab() {
   const markdown = mindmapToMarkdown(store.activeSheet)
   const title = (store.activeSheet?.title || '思维导图').replace(/[\\/:*?"<>|]/g, '_')
   const editorStore = useEditorStore()
-  const tab = editorStore.openDraftTab(`${title}.md`, markdown)
-  if (editorRef.value) {
-    loadMarkdown(markdown)
-    editorStore.updateContent(tab.id, markdown)
-    editorStore.setDirty(tab.id, false)
-  }
+  flushEditorContent()
+  editorStore.openDraftTab(`${title}.md`, markdown)
   mindmapOpen.value = false
   updateWindowTitle()
   showToast('已生成 Markdown 文档', 'success')

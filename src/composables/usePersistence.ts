@@ -2,6 +2,8 @@ import { watch } from 'vue'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { useEditorStore, type Tab } from '../stores/editor'
 import { settings } from './useSettings'
+import { flushEditorContent } from './useEditor'
+import { buildDraftWatchSignature, buildSessionWatchSignature } from '../utils/persistenceHelpers'
 import { baseName, setWindowTitle } from './useFiles'
 
 const DRAFTS_KEY = 'opentypora-drafts'
@@ -92,20 +94,32 @@ export function restoreDrafts(store: ReturnType<typeof useEditorStore>): number 
 
 let draftsTimer: number | null = null
 
-function writeDraftsLater(tabs: Tab[]) {
+function collectDrafts(tabs: Tab[]): DraftItem[] {
+  return tabs
+    .filter((t) => !t.path && t.dirty)
+    .map((t) => ({ title: t.title, content: t.content }))
+}
+
+function writeDraftsNow(store: ReturnType<typeof useEditorStore>) {
+  if (draftsTimer !== null) {
+    window.clearTimeout(draftsTimer)
+    draftsTimer = null
+  }
+  const drafts = collectDrafts(store.tabs)
+  try {
+    if (drafts.length === 0) localStorage.removeItem(DRAFTS_KEY)
+    else localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts))
+  } catch {
+    // 忽略持久化失败
+  }
+}
+
+function writeDraftsLater(store: ReturnType<typeof useEditorStore>) {
   if (draftsTimer !== null) window.clearTimeout(draftsTimer)
   draftsTimer = window.setTimeout(() => {
     draftsTimer = null
-    const drafts: DraftItem[] = tabs
-      .filter((t) => !t.path && t.dirty)
-      .map((t) => ({ title: t.title, content: t.content }))
-    try {
-      if (drafts.length === 0) localStorage.removeItem(DRAFTS_KEY)
-      else localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts))
-    } catch {
-      // 忽略持久化失败
-    }
-  }, 400)
+    writeDraftsNow(store)
+  }, 500)
 }
 
 function writeSession(store: ReturnType<typeof useEditorStore>) {
@@ -121,19 +135,29 @@ function writeSession(store: ReturnType<typeof useEditorStore>) {
   }
 }
 
+let autoSaveInFlight = false
+
 export async function autoSaveDirtyTabs(store: ReturnType<typeof useEditorStore>) {
-  if (!isTauri()) return
-  for (const tab of store.tabs) {
-    if (!tab.dirty || !tab.path) continue
-    try {
-      await invoke('save_markdown', { path: tab.path, content: tab.content })
-      const current = store.tabs.find((t) => t.id === tab.id)
-      if (current && current.content === tab.content) store.setDirty(tab.id, false)
-    } catch {
-      // 自动保存失败时保留未保存状态，等待下次重试
+  if (!isTauri() || autoSaveInFlight) return
+  autoSaveInFlight = true
+  try {
+    flushEditorContent()
+    for (const tab of store.tabs) {
+      if (!tab.dirty || !tab.path) continue
+      const path = tab.path
+      const snapshot = tab.content
+      try {
+        await invoke('save_markdown', { path, content: snapshot })
+        const current = store.tabs.find((t) => t.id === tab.id)
+        if (current && current.path === path && current.content === snapshot) store.setDirty(tab.id, false)
+      } catch {
+        // 自动保存失败时保留未保存状态，等待下次重试
+      }
     }
+    if (store.activeTab) setWindowTitle(store.activeTab.title)
+  } finally {
+    autoSaveInFlight = false
   }
-  if (store.activeTab) setWindowTitle(store.activeTab.title)
 }
 
 let autoSaveTimer: number | null = null
@@ -144,11 +168,13 @@ export function initPersistence(store: ReturnType<typeof useEditorStore>) {
   persistenceInitialized = true
 
   watch(
-    () => JSON.stringify(store.tabs.map((t) => [t.id, t.title, t.path, t.content, t.dirty])),
-    () => {
-      writeSession(store)
-      writeDraftsLater(store.tabs)
-    },
+    () => buildSessionWatchSignature(store.activeId, store.tabs),
+    () => writeSession(store),
+  )
+
+  watch(
+    () => buildDraftWatchSignature(store.tabs),
+    () => writeDraftsLater(store),
   )
 
   const restartAutoSave = () => {
@@ -169,15 +195,8 @@ export function initPersistence(store: ReturnType<typeof useEditorStore>) {
 }
 
 export function flushDraftsOnUnload(store: ReturnType<typeof useEditorStore>) {
-  const drafts: DraftItem[] = store.tabs
-    .filter((t) => !t.path && t.dirty)
-    .map((t) => ({ title: t.title, content: t.content }))
-  try {
-    if (drafts.length === 0) localStorage.removeItem(DRAFTS_KEY)
-    else localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts))
-  } catch {
-    // 忽略
-  }
+  flushEditorContent()
+  writeDraftsNow(store)
 }
 export function clearDrafts() {
   if (draftsTimer !== null) {

@@ -7,6 +7,7 @@ export interface Tab {
   path: string | null
   content: string
   dirty: boolean
+  version: number
 }
 
 const RECENT_KEY = 'opentypora-recent-paths'
@@ -48,6 +49,7 @@ export const useEditorStore = defineStore('editor', () => {
       path: null,
       content: '',
       dirty: false,
+      version: 0,
     }
     tabs.value.push(tab)
     activeId.value = tab.id
@@ -60,7 +62,7 @@ export const useEditorStore = defineStore('editor', () => {
       activeId.value = existing.id
       return existing
     }
-    const tab: Tab = { id: crypto.randomUUID(), title, path, content, dirty: false }
+    const tab: Tab = { id: crypto.randomUUID(), title, path, content, dirty: false, version: 0 }
     tabs.value.push(tab)
     activeId.value = tab.id
     return tab
@@ -73,6 +75,7 @@ export const useEditorStore = defineStore('editor', () => {
       path: null,
       content,
       dirty: true,
+      version: 0,
     }
     tabs.value.push(tab)
     activeId.value = tab.id
@@ -95,7 +98,10 @@ export const useEditorStore = defineStore('editor', () => {
 
   function updateContent(id: string, content: string) {
     const tab = tabs.value.find((t) => t.id === id)
-    if (tab) tab.content = content
+    if (tab) {
+      tab.content = content
+      tab.version += 1
+    }
   }
 
   function setDirty(id: string, dirty: boolean) {

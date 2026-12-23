@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import type { Editor } from '@tiptap/core'
 import { useEditorStore } from '../stores/editor'
 import { openPath } from '../composables/useFiles'
 import { editorRef, sourceMode, sourceText, toPosixPath } from '../composables/useEditor'
@@ -45,7 +46,34 @@ interface FlatNode {
 
 const store = useEditorStore()
 const outline = ref<OutlineItem[]>([])
-let refreshBound: (() => void) | null = null
+let outlineTimer: number | null = null
+let boundEditor: Editor | null = null
+
+function sameOutline(a: OutlineItem[], b: OutlineItem[]): boolean {
+  return a.length === b.length && a.every((item, i) => {
+    const other = b[i]
+    return item.key === other.key && item.pos === other.pos && item.level === other.level && item.text === other.text && item.offset === other.offset && item.line === other.line
+  })
+}
+
+function assignOutline(items: OutlineItem[]) {
+  if (!sameOutline(outline.value, items)) outline.value = items
+}
+
+function clearOutlineTimer() {
+  if (outlineTimer !== null) {
+    window.clearTimeout(outlineTimer)
+    outlineTimer = null
+  }
+}
+
+function scheduleOutline() {
+  if (outlineTimer !== null) window.clearTimeout(outlineTimer)
+  outlineTimer = window.setTimeout(() => {
+    outlineTimer = null
+    refreshOutline()
+  }, 120)
+}
 
 const panelTabs = [
   { id: 'outline' as const, label: '大纲', icon: 'outline' },
@@ -80,13 +108,13 @@ function refreshOutline() {
       }
       offset += line.length + 1
     }
-    outline.value = items
+    assignOutline(items)
     return
   }
 
   const editor = editorRef.value
   if (!editor) {
-    outline.value = []
+    assignOutline([])
     return
   }
   const items: OutlineItem[] = []
@@ -105,7 +133,7 @@ function refreshOutline() {
       }
     }
   })
-  outline.value = items
+  assignOutline(items)
 }
 
 function jumpTo(item: OutlineItem) {
@@ -182,16 +210,23 @@ async function createIn(dir: string) {
 
 onMounted(() => {
   refreshOutline()
-  refreshBound = () => refreshOutline()
-  editorRef.value?.on('transaction', refreshBound)
+  boundEditor = editorRef.value
+  boundEditor?.on('update', scheduleOutline)
 })
 
 onUnmounted(() => {
-  if (refreshBound) editorRef.value?.off('transaction', refreshBound)
+  clearOutlineTimer()
+  boundEditor?.off('update', scheduleOutline)
+  boundEditor = null
 })
 
-watch([sourceMode, sourceText, () => store.activeId], () => {
+watch([sourceMode, () => store.activeId], () => {
+  clearOutlineTimer()
   refreshOutline()
+})
+
+watch(sourceText, () => {
+  if (sourceMode.value) scheduleOutline()
 })
 </script>
 

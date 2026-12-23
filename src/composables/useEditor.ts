@@ -48,6 +48,45 @@ export function closeImagePreview() {
 }
 
 let initialized = false
+let editingTabId: string | null = null
+let contentCommitTimer: number | null = null
+let pendingContentCommit = false
+const CONTENT_COMMIT_DELAY = 150
+
+function clearContentCommitTimer() {
+  if (contentCommitTimer !== null) {
+    window.clearTimeout(contentCommitTimer)
+    contentCommitTimer = null
+  }
+}
+
+function writeEditorContentToTab(tabId: string | null) {
+  if (!tabId) return
+  const editor = editorRef.value
+  if (!editor) return
+  const store = useEditorStore()
+  const target = store.tabs.find((t) => t.id === tabId)
+  if (!target) return
+  const markdown = sourceMode.value && editingTabId === tabId ? sourceText.value : editor.getMarkdown()
+  if (target.content !== markdown) store.updateContent(tabId, markdown)
+}
+
+/** Serialize pending editor input into the owning tab before switches, saves or exits. */
+export function flushEditorContent() {
+  clearContentCommitTimer()
+  if (!pendingContentCommit) return
+  pendingContentCommit = false
+  writeEditorContentToTab(editingTabId)
+}
+
+function scheduleEditorContentCommit() {
+  pendingContentCommit = true
+  if (contentCommitTimer !== null) window.clearTimeout(contentCommitTimer)
+  contentCommitTimer = window.setTimeout(() => {
+    contentCommitTimer = null
+    flushEditorContent()
+  }, CONTENT_COMMIT_DELAY)
+}
 
 export function toPosixPath(path: string): string {
   return path.replace(/\\/g, '/')
@@ -297,15 +336,16 @@ export function initEditor() {
       },
     },
     onUpdate: () => {
-      const tab = store.activeTab
-      if (!tab) return
-      store.updateContent(tab.id, editor.getMarkdown())
-      store.setDirty(tab.id, true)
+      const id = editingTabId ?? store.activeTab?.id
+      if (!id) return
+      store.setDirty(id, true)
+      scheduleEditorContentCommit()
     },
   })
 
   editorRef.value = editor
   editor.on('selectionUpdate', centerSelection)
+  editor.on('blur', () => flushEditorContent())
 
   watch(
     () => settings.spellcheck,
@@ -321,11 +361,17 @@ export function initEditor() {
     },
   )
 
-  // Whenever the active document changes, push its markdown into the editor.
+  // Whenever the active document changes, flush the outgoing tab and load the new one once.
   watch(
     () => store.activeTab?.id,
-    () => {
+    (nextId) => {
       const tab = store.activeTab
+      const targetId = nextId ?? null
+      if (targetId === editingTabId && targetId !== null) return
+      flushEditorContent()
+      clearContentCommitTimer()
+      pendingContentCommit = false
+      editingTabId = targetId
       if (tab) {
         editor.commands.setContent(tab.content, { contentType: 'markdown', emitUpdate: false })
         if (sourceMode.value) sourceText.value = tab.content
@@ -336,16 +382,28 @@ export function initEditor() {
 }
 
 export function loadMarkdown(markdown: string) {
+  clearContentCommitTimer()
+  pendingContentCommit = false
   editorRef.value?.commands.setContent(markdown, { contentType: 'markdown', emitUpdate: false })
+  if (sourceMode.value) sourceText.value = markdown
+  const tab = useEditorStore().activeTab
+  editingTabId = tab?.id ?? null
+  if (tab && tab.content !== markdown) useEditorStore().updateContent(tab.id, markdown)
 }
 
 export function getMarkdown(): string {
   return editorRef.value?.getMarkdown() ?? ''
 }
 
+/** Always read the current live content of the active editor, bypassing debounce lag. */
+export function getLiveMarkdown(): string {
+  return sourceMode.value ? sourceText.value : getMarkdown()
+}
+
 export function setSourceMode(enabled: boolean) {
   if (enabled === sourceMode.value) return
   const store = useEditorStore()
+  flushEditorContent()
   if (enabled) {
     sourceText.value = getMarkdown()
     sourceMode.value = true
@@ -353,8 +411,10 @@ export function setSourceMode(enabled: boolean) {
   }
   const markdown = sourceText.value
   sourceMode.value = false
-  loadMarkdown(markdown)
-  const tab = store.activeTab
+  clearContentCommitTimer()
+  pendingContentCommit = false
+  editorRef.value?.commands.setContent(markdown, { contentType: 'markdown', emitUpdate: false })
+  const tab = store.tabs.find((t) => t.id === editingTabId) ?? store.activeTab
   if (tab && markdown !== tab.content) {
     store.updateContent(tab.id, markdown)
     store.setDirty(tab.id, true)
@@ -368,13 +428,16 @@ export function toggleSourceMode() {
 export function onSourceInput(value: string) {
   sourceText.value = value
   const store = useEditorStore()
-  const tab = store.activeTab
-  if (!tab) return
-  store.updateContent(tab.id, value)
-  store.setDirty(tab.id, true)
+  const id = editingTabId ?? store.activeTab?.id
+  if (!id) return
+  store.setDirty(id, true)
+  scheduleEditorContentCommit()
 }
 
 export function destroyEditor() {
+  clearContentCommitTimer()
+  pendingContentCommit = false
+  editingTabId = null
   editorRef.value?.destroy()
   editorRef.value = null
   sourceMode.value = false

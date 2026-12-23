@@ -5,7 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { confirm } from '@tauri-apps/plugin-dialog'
 import { useEditorStore } from './stores/editor'
-import { initEditor, toggleSourceMode } from './composables/useEditor'
+import { flushEditorContent, initEditor, toggleSourceMode } from './composables/useEditor'
 import { initTheme } from './composables/useTheme'
 import { settings } from './composables/useSettings'
 import { openSettings } from './composables/useSettings'
@@ -52,7 +52,7 @@ import TerminalPanel from './components/TerminalPanel.vue'
 import ImageLightbox from './components/ImageLightbox.vue'
 import MindMapEditor from './components/mindmap/MindMapEditor.vue'
 import { mindmapOpen } from './composables/useMindmap'
-import { initAnnotations, startAddAnnotation } from './composables/useAnnotations'
+import { destroyAnnotations, initAnnotations, startAddAnnotation } from './composables/useAnnotations'
 
 const store = useEditorStore()
 if (store.tabs.length === 0) store.newTab()
@@ -186,6 +186,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
+  flushEditorContent()
   if (store.tabs.some((t) => t.dirty)) {
     flushDraftsOnUnload(store)
     event.preventDefault()
@@ -245,6 +246,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  destroyAnnotations()
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('beforeunload', onBeforeUnload)
   unlistenClose?.()
