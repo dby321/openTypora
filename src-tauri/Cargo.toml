@@ -23,3 +23,5 @@ base64 = "0.23"
 sha2 = "0.10"
 chrono = "0.4.46"
 ureq = { version = "2", features = ["json"] }
+portable-pty = "0.9"
+toml_edit = "0.25"
