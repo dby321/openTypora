@@ -76,8 +76,8 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let blocker = dir.join("blocker");
         fs::write(&blocker, b"file").unwrap();
-        let badTarget = blocker.join("child.md");
-        assert!(write_atomic(&badTarget, b"data").is_err());
+        let bad_target = blocker.join("child.md");
+        assert!(write_atomic(&bad_target, b"data").is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 }

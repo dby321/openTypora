@@ -1,6 +1,7 @@
 mod ai;
 mod attachments;
 mod fs_util;
+mod terminal;
 mod sync;
 mod update;
 mod workspace;
@@ -9,6 +10,7 @@ use std::path::Path;
 
 use base64::Engine;
 use tauri::command;
+use tauri::Manager;
 
 /// Read a Markdown file from an absolute path chosen by the user.
 #[command]
@@ -90,8 +92,9 @@ fn save_binary(path: String, data_base64: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(terminal::TerminalManager::default())
         .invoke_handler(tauri::generate_handler![
             open_markdown,
             save_markdown,
@@ -111,9 +114,21 @@ pub fn run() {
             sync::cloud_folder_test,
             sync::cloud_folder_sync,
             ai::apply_ai_config,
-            ai::run_cli_command,
-            ai::resolve_cli_dir,
+            ai::prepare_codex_session_home,
+            ai::read_ai_cli_status,
+            ai::test_ai_connection,
+            ai::detect_ai_clis,
+            terminal::terminal_create,
+            terminal::terminal_write,
+            terminal::terminal_resize,
+            terminal::terminal_kill,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|app_handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            app_handle.state::<terminal::TerminalManager>().kill_all();
+        }
+    });
 }

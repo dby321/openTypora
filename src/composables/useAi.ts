@@ -1,48 +1,65 @@
-import type { AiProfile } from './useSettings'
+import type { AiProfile, AiProviderType } from './useSettings'
+import {
+  AI_PROVIDER_LABELS,
+  buildProfileEnv,
+  powershellEnv,
+  bashEnv,
+  defaultWireApi,
+  isValidEnvKey,
+} from '../utils/aiEnv'
 
-export const AI_PROVIDER_LABELS: Record<AiProfile['type'], string> = {
-  claude: 'Claude Code',
-  codex: 'Codex CLI',
-  openai: 'OpenAI 兼容',
+export {
+  AI_PROVIDER_LABELS,
+  buildProfileEnv,
+  powershellEnv,
+  bashEnv,
+  defaultWireApi,
+  isValidEnvKey,
 }
 
-export function buildProfileEnv(profile: AiProfile | null | undefined): Record<string, string> {
-  const env: Record<string, string> = {}
-  if (!profile) return env
-  const base = profile.baseUrl.trim()
-  const key = profile.apiKey.trim()
-  const model = profile.model.trim()
-  if (profile.type === 'claude') {
-    if (base) env.ANTHROPIC_BASE_URL = base
-    if (key) env.ANTHROPIC_AUTH_TOKEN = key
-    if (model) env.ANTHROPIC_MODEL = model
-  } else {
-    if (key) env.OPENAI_API_KEY = key
-    if (base) {
-      env.OPENAI_BASE_URL = base
-      env.OPENAI_API_BASE = base
-    }
-    if (model) env.OPENAI_MODEL = model
+export interface AiPreset {
+  label: string
+  type: AiProviderType
+  baseUrl: string
+  model: string
+  wireApi?: 'responses' | 'chat'
+  hint?: string
+}
+
+export const AI_PRESETS: AiPreset[] = [
+  { label: 'Anthropic 官方', type: 'claude', baseUrl: 'https://api.anthropic.com', model: 'claude-sonnet-4-5' },
+  { label: 'Claude 兼容中转（自定义）', type: 'claude', baseUrl: '', model: '' },
+  { label: 'OpenAI 官方', type: 'codex', baseUrl: 'https://api.openai.com/v1', model: 'gpt-5', wireApi: 'responses' },
+  { label: 'DeepSeek（OpenAI 兼容）', type: 'openai', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', wireApi: 'chat' },
+  { label: 'Moonshot Kimi（OpenAI 兼容）', type: 'openai', baseUrl: 'https://api.moonshot.cn/v1', model: 'kimi-k2-0905-preview', wireApi: 'chat' },
+  { label: '通义千问 DashScope（兼容模式）', type: 'openai', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', wireApi: 'chat' },
+  { label: 'OpenRouter（OpenAI 兼容）', type: 'openai', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', wireApi: 'chat' },
+  { label: 'Ollama 本地（免密钥）', type: 'openai', baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen2.5-coder', wireApi: 'chat', hint: '本地无需 API Key' },
+]
+
+export function createProfileFromPreset(preset?: AiPreset, existingCount = 1): AiProfile {
+  return {
+    id: crypto.randomUUID(),
+    name: preset ? preset.label : 'AI 服务 ' + existingCount,
+    type: preset ? preset.type : 'claude',
+    baseUrl: preset ? preset.baseUrl : '',
+    apiKey: '',
+    model: preset ? preset.model : '',
+    wireApi: preset?.wireApi,
+    extraEnv: undefined,
   }
-  return env
 }
 
-function escapeDouble(value: string): string {
-  return value.replace(/"/g, '\"')
-}
-
-function escapeSingle(value: string): string {
-  return value.replace(/'/g, "'\\''")
-}
-
-export function powershellEnv(env: Record<string, string>): string {
-  return Object.entries(env)
-    .map(([key, value]) => `$env:${key}="${escapeDouble(value)}"`)
-    .join('; ')
-}
-
-export function bashEnv(env: Record<string, string>): string {
-  return Object.entries(env)
-    .map(([key, value]) => `export ${key}='${escapeSingle(value)}'`)
-    .join('; ')
+export function toAiConfigInput(profile: AiProfile, removeApiKey = false) {
+  return {
+    profileType: profile.type,
+    name: profile.name,
+    baseUrl: profile.baseUrl,
+    apiKey: profile.apiKey,
+    model: profile.model,
+    wireApi: profile.type === 'claude' ? undefined : defaultWireApi(profile),
+    profileId: profile.id,
+    removeApiKey,
+    extraEnv: profile.extraEnv,
+  }
 }

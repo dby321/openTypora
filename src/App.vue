@@ -19,6 +19,7 @@ import {
 } from './composables/useFiles'
 import { bindSearch, openFind } from './composables/useSearch'
 import { goToLine, openPalette } from './composables/useCommands'
+import { toggleTerminal } from './composables/useTerminal'
 import { initWorkspace, sidebarMobileOpen } from './composables/useWorkspace'
 import { initViewState, openNewWindow, resetZoom, toggleFullscreen, zoomIn, zoomOut } from './composables/useView'
 import { isMobile } from './composables/useResponsive'
@@ -109,6 +110,12 @@ watch(() => settings.customCss, applyCustomCss, { immediate: true })
 
 function onKeydown(event: KeyboardEvent) {
   if (mindmapOpen.value) return
+  if (event.ctrlKey && !event.metaKey && (event.code === 'Backquote' || event.key === String.fromCharCode(96))) {
+    event.preventDefault()
+    event.stopPropagation()
+    toggleTerminal()
+    return
+  }
   if (event.key === 'Escape' && sidebarMobileOpen.value) {
     sidebarMobileOpen.value = false
     return
@@ -117,6 +124,12 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault()
     void toggleFullscreen()
     return
+  }
+  // Inside the PTY terminal or non-editor form fields, leave Ctrl/Cmd shortcuts to that control.
+  const target = event.target as HTMLElement | null
+  if (target && (event.ctrlKey || event.metaKey)) {
+    if (target.closest('.xterm')) return
+    if (!target.closest('.ProseMirror') && target.closest('input, textarea, select, [contenteditable="true"]')) return
   }
   if (!(event.ctrlKey || event.metaKey)) return
   if (event.altKey && event.key.toLowerCase() === 'm') {
@@ -273,7 +286,6 @@ onUnmounted(() => {
         <Sidebar />
         <EditorPane />
       </div>
-      <StatusBar />
       <SettingsModal />
       <CommandPalette />
       <UpdateDialog />
@@ -285,8 +297,9 @@ onUnmounted(() => {
       <TutorialModal />
       <ImageLightbox />
     </template>
-    <PluginMarketModal />
     <TerminalPanel />
+    <StatusBar v-show="!mindmapOpen" />
+    <PluginMarketModal />
     <ToastHost />
   </div>
 </template>

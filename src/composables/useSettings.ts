@@ -1,5 +1,6 @@
 import { reactive, ref, watch } from 'vue'
 import { THEMES, type ThemeId } from '../themes'
+import { isValidEnvKey } from '../utils/aiEnv'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type EditorWidth = 'narrow' | 'medium' | 'wide' | 'full'
@@ -44,6 +45,8 @@ export interface AiProfile {
   baseUrl: string
   apiKey: string
   model: string
+  wireApi?: 'responses' | 'chat'
+  extraEnv?: Record<string, string>
 }
 
 export interface AiSettings {
@@ -53,6 +56,7 @@ export interface AiSettings {
 
 export interface PluginSettings {
   enabled: Record<string, boolean>
+  order: string[]
 }
 
 export interface Settings {
@@ -112,7 +116,7 @@ const DEFAULT_PDF: PdfSettings = {
 }
 
 const DEFAULT_AI: AiSettings = { profiles: [], activeId: '' }
-const DEFAULT_PLUGINS: PluginSettings = { enabled: {} }
+const DEFAULT_PLUGINS: PluginSettings = { enabled: {}, order: [] }
 
 function asAiProviderType(value: unknown): AiProviderType {
   return value === 'codex' || value === 'openai' ? value : 'claude'
@@ -122,24 +126,40 @@ function normalizeAiProfiles(value: unknown): AiProfile[] {
   if (!Array.isArray(value)) return []
   return value
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-    .map((item, index) => ({
-      id: typeof item.id === 'string' && item.id ? item.id : `ai-${Date.now()}-${index}`,
-      name: typeof item.name === 'string' ? item.name : 'AI 服务',
-      type: asAiProviderType(item.type),
-      baseUrl: typeof item.baseUrl === 'string' ? item.baseUrl : '',
-      apiKey: typeof item.apiKey === 'string' ? item.apiKey : '',
-      model: typeof item.model === 'string' ? item.model : '',
-    }))
+    .map((item, index) => {
+      const extra: Record<string, string> = {}
+      if (item.extraEnv && typeof item.extraEnv === 'object') {
+        for (const [k, v] of Object.entries(item.extraEnv as Record<string, unknown>)) {
+          if (isValidEnvKey(k) && typeof v === 'string') extra[k] = v
+        }
+      }
+      return {
+        id: typeof item.id === 'string' && item.id ? item.id : 'ai-' + Date.now() + '-' + index,
+        name: typeof item.name === 'string' ? item.name : 'AI 服务',
+        type: asAiProviderType(item.type),
+        baseUrl: typeof item.baseUrl === 'string' ? item.baseUrl : '',
+        apiKey: typeof item.apiKey === 'string' ? item.apiKey : '',
+        model: typeof item.model === 'string' ? item.model : '',
+        wireApi: item.wireApi === 'responses' || item.wireApi === 'chat' ? item.wireApi : undefined,
+        extraEnv: Object.keys(extra).length > 0 ? extra : undefined,
+      }
+    })
 }
 
-function normalizePluginSettings(value: unknown): PluginSettings {
+function normalizePluginSettings(value: unknown, orderValue?: unknown): PluginSettings {
   const enabled: Record<string, boolean> = {}
   if (value && typeof value === 'object') {
     for (const [key, flag] of Object.entries(value as Record<string, unknown>)) {
       if (flag === true) enabled[key] = true
     }
   }
-  return { enabled }
+  const order: string[] = []
+  if (Array.isArray(orderValue)) {
+    for (const item of orderValue) {
+      if (typeof item === 'string' && !order.includes(item)) order.push(item)
+    }
+  }
+  return { enabled, order }
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -164,7 +184,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pdf: { ...DEFAULT_PDF },
   sync: { ...DEFAULT_SYNC },
   ai: { ...DEFAULT_AI, profiles: [] },
-  plugins: { ...DEFAULT_PLUGINS, enabled: {} },
+  plugins: { ...DEFAULT_PLUGINS, enabled: {}, order: [] },
 }
 
 function clampNumber(value: unknown, fallback: number, min: number, max: number): number {
@@ -217,7 +237,7 @@ function loadSettings(): Settings {
     pdf: { ...DEFAULT_PDF },
     sync: { ...DEFAULT_SYNC },
     ai: { ...DEFAULT_AI, profiles: [] },
-    plugins: { ...DEFAULT_PLUGINS, enabled: {} },
+    plugins: { ...DEFAULT_PLUGINS, enabled: {}, order: [] },
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -290,7 +310,7 @@ function loadSettings(): Settings {
         profiles: aiProfiles,
         activeId: activeAiId,
       },
-      plugins: normalizePluginSettings(pluginData.enabled),
+      plugins: normalizePluginSettings(pluginData.enabled, pluginData.order),
     }
   } catch {
     return defaults

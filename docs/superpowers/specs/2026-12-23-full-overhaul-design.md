@@ -538,3 +538,10 @@ Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 3
 3. 扩充仓库 `wiki/`（13 个正文页 + `_Sidebar.md`）、精简 README、修正文档链接；用 Vue 3 SFC 实现 3 个页面（首页/插件市场/教程中心）及共享组件并构建到 `docs/`。
 4. 跑完整测试矩阵（`pnpm build`、`cargo test`、`node --test`、插件注册表校验、浏览器响应式/交互/性能脚本）并逐张检查截图。
 5. 网站源码在 `site/` 与构建配置，产物在 docs/，不改桌面根 vite.config.ts；执行完成后不主动 commit 业务代码或 push（除非用户另行要求；设计文档按 brainstorming 流程单独 path 提交）。
+## 11. 用户最新指定（优先级最高，覆盖第 8 节冲突项）
+
+- **顶部菜单固定 8 项**（首页与全局导航保持一致、桌面单行 nowrap 不折行，顺序固定）：功能 `index.html#features`、语法演示 `index.html#demo`、预览 `index.html#preview`、插件市场 `plugins.html`、教程中心 `guides.html`、分享（顶部下拉菜单触发项，非跳转区块）、下载 `index.html#download`、快速开始 `index.html#start`。仅当视口宽度小于约 1000px（或测量 nav 内部会溢出时）切换为汉堡抽屉菜单。
+- **分享采用主流网站的顶部菜单下拉面板**：点顶部「分享」按钮展开锚定在顶栏下方的下拉面板（mega dropdown）：分段按钮 全部/国内/海外、22 个平台紧凑按钮网格、当前文案 textarea（可编辑）、复制文案、打开分享页（有 URL 时）。点击外部或 Esc 关闭，aria-expanded 同步。不做右下角悬浮按钮、不做底部区块、不做 share.html。
+- **首页 Hero 零换行跳动、极简不挤行**：删除外部 shields 徽章图与多行重复 pill 徽章；H1 固定内容固定断行（桌面 `white-space: nowrap` 或固定两行 span block 预留高度，宽度随 clamp 字号保证不换行）；按钮行 `flex-wrap: nowrap` 且按钮自身 nowrap（窄屏放不下时用横向可滚或固定高度自适应，不用动态换行改变高度）；首屏简洁文案 + 一行按钮 + 小字说明 + 下方固定比例窗口大图。
+- **Markdown 语法打字演示放在 Hero 之后第一区块（在 `#features` 前面）且更简洁**：一张紧凑卡片，单条控制栏（一个自定义 Vue `AppSelect` 下拉支持搜索全部语法 + 4–5 个常用预设胶囊 + 重播/播放暂停按钮），下方左右两个固定高度窗格（桌面约 320px，外框高度固定，切换内容页面 scrollHeight 不变），左窗格语法高亮逐字输入，右窗格安全渲染预览（公式/Mermaid 按需懒加载真渲染并可放大）。默认进入视口播放一次不自动循环，不堆叠多余控制行与进度条行。页面区块顺序变为：Hero → `#demo` → `#features` → `#preview` → `#download` → `#start` → 页脚（顶部菜单仍按用户指定 8 项固定顺序排列，点击平滑滚动到对应区块）。
+- 验收更新：顶部导航桌面 8 个菜单项文本顺序严格为 `[功能, 语法演示, 预览, 插件市场, 教程中心, 分享, 下载, 快速开始]` 且 nav-links `scrollWidth <= clientWidth` 不折行；点「分享」顶部下拉出现且含 22 平台；首页不存在底部分享区块或右下悬浮分享按钮；打字演示区块紧跟 Hero 之后、舞台高度固定。
