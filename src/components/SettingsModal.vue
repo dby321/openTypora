@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, ref, onUnmounted } from 'vue'
 import { open } from '@tauri-apps/plugin-dialog'
 import { isTauri } from '@tauri-apps/api/core'
 import {
@@ -87,6 +87,18 @@ const MARGIN_PRESET_VALUES: Record<Exclude<PdfMarginPreset, 'custom'>, number> =
   normal: 20,
   wide: 30,
 }
+
+const themeQuery = ref('')
+const filteredThemes = computed(() => {
+  const q = themeQuery.value.trim().toLowerCase()
+  if (!q) return THEMES
+  return THEMES.filter(
+    (theme) =>
+      theme.name.toLowerCase().includes(q) ||
+      theme.description.toLowerCase().includes(q) ||
+      theme.id.toLowerCase().includes(q),
+  )
+})
 
 const previewDimensions = computed(() => {
   const spec = PAGE_DIMENSIONS[settings.pdf.pageSize]
@@ -242,10 +254,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             </div>
 
             <div>
-              <span class="field-label">主题配色</span>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="field-label">主题配色（共 {{ THEMES.length }} 套）</span>
+                <input
+                  v-model="themeQuery"
+                  class="input-base max-w-[190px] py-1 text-xs"
+                  placeholder="搜索主题名称…"
+                  spellcheck="false"
+                />
+              </div>
               <div class="mt-2 grid grid-cols-2 gap-2.5 lg:grid-cols-3">
                 <button
-                  v-for="theme in THEMES"
+                  v-for="theme in filteredThemes"
                   :key="theme.id"
                   type="button"
                   class="theme-card"
@@ -302,6 +322,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                     <div class="text-[11px] leading-snug text-muted">{{ theme.description }}</div>
                   </div>
                 </button>
+              </div>
+              <div v-if="filteredThemes.length === 0" class="mt-3 text-center text-xs text-muted">
+                没有匹配的主题
               </div>
             </div>
 

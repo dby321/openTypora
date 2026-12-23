@@ -19,8 +19,16 @@ const labelInput = ref('')
 const imageUrl = ref('')
 const relFrom = ref('')
 const relTo = ref('')
+const themeQuery = ref('')
 
 const theme = computed(() => resolveMapTheme(store.activeSheet.theme, isDark.value))
+const filteredMapThemes = computed(() => {
+  const q = themeQuery.value.trim().toLowerCase()
+  if (!q) return MAP_THEMES
+  return MAP_THEMES.filter(
+    (t) => t.name.toLowerCase().includes(q) || t.description.toLowerCase().includes(q),
+  )
+})
 const selectedTopics = computed(() => store.selectedTopics)
 const primaryTopic = computed<Topic | null>(() => selectedTopics.value[0] ?? null)
 const selectedCount = computed(() => selectedTopics.value.length)
@@ -696,10 +704,18 @@ watch(
             </select>
           </label>
           <div class="mm-field">
-            <span class="mm-label-text">主题配色</span>
+            <div class="flex items-center justify-between">
+              <span class="mm-label-text">主题配色（共 {{ MAP_THEMES.length }} 套）</span>
+            </div>
+            <input
+              v-model="themeQuery"
+              class="input-base mt-1.5 text-xs"
+              placeholder="搜索主题名称…"
+              spellcheck="false"
+            />
             <div class="mm-theme-grid">
               <button
-                v-for="t in MAP_THEMES"
+                v-for="t in filteredMapThemes"
                 :key="t.id"
                 class="mm-theme-card"
                 :class="{ active: store.activeSheet.theme === t.id }"
@@ -712,6 +728,7 @@ watch(
                 <span class="mm-theme-name">{{ t.name }}</span>
               </button>
             </div>
+            <div v-if="filteredMapThemes.length === 0" class="mm-empty-hint">没有匹配的主题</div>
           </div>
           <div class="mm-field">
             <span class="mm-label-text">分支线条</span>

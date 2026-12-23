@@ -1,5 +1,5 @@
 import { reactive, ref, watch } from 'vue'
-import type { ThemeId } from '../themes'
+import { THEMES, type ThemeId } from '../themes'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type EditorWidth = 'narrow' | 'medium' | 'wide' | 'full'
@@ -111,12 +111,8 @@ function asBoolean(value: unknown, fallback: boolean): boolean {
 }
 
 function asThemeId(value: unknown): ThemeId {
-  return value === 'github' ||
-    value === 'sepia' ||
-    value === 'nord' ||
-    value === 'solarized' ||
-    value === 'rose'
-    ? value
+  return typeof value === 'string' && THEMES.some((theme) => theme.id === value)
+    ? (value as ThemeId)
     : 'default'
 }
 
