@@ -691,7 +691,6 @@ button:disabled {
   overflow-x: auto;
   display: flex;
   justify-content: center;
-  cursor: pointer;
 }
 .tiptap-prose .mermaid-output svg {
   max-width: 100%;

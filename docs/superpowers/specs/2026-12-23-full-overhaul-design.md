@@ -299,7 +299,7 @@ Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 3
 ### 接入点与样式修复
 
 1. `MermaidView.vue`：原 `.mermaid-output` 内裸 `v-html` 换为 `<MermaidViewer :svg="svg" />`，移除 `@dblclick="startEdit"`；header 保留明确「编辑源码」按钮。
-2. 修编辑弹窗 CSS：`.mermaid-edit-head` 去掉 grid-template-columns、overflow:auto、min-height:0；新增正确 `.mermaid-edit-body { flex:1; display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,0.95fr); gap:14px; padding:14px 16px; overflow:auto; min-height:0 }`；实时预览改用 `<MermaidViewer :svg="previewSvg" :inline-max-height="340" />`，父容器改 `display:block; overflow:hidden; padding:0` 避免双滚动条；<=720px 单列。
+2. 编辑弹窗实时预览换用 `<MermaidViewer>`（保留原有正确 grid 两列布局），外层预览容器改用 viewer 自己的高度与滚动，避免嵌套滚动条。
 3. `TutorialModal.vue`：`.tutorial-preview-svg` 改用 `<MermaidViewer :svg="..." :inline-max-height="220" compact />`（保留 loading/error 分支）。
 4. `svgSize.ts` 单测：viewBox、width/height（px/pt/纯数字）、非法 SVG 回退。
 
@@ -524,7 +524,7 @@ Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 3
 - 下载：静态为 v0.8.0 真实资产直链（含 macOS dmg）；mock latest 成功更新、失败保留静态兜底。
 - 插件与教程：插件搜索/AppSelect 分类正常、extensions 无草稿死链；教程所有章节同时可见（非 display:none），`#markdown`、`#/markdown`、`#ai-terminal` 均正确定位，移动 AppSelect 可跳转，表格不撑破页面。
 - 主题与导航：默认 dark、切换刷新保持；三页导航一致 active 正确，手机菜单可达插件/教程，三页都有 GitHub 图标；README 与官网无 `github.com/dby321/openTypora/wiki` 失效链接。
-- 桌面 Mermaid：编辑弹窗桌面下 .mermaid-edit-body 为 grid 且两列同排；全屏放大后 SVG 随放大增大、Ctrl+滚轮不改应用 zoom、Esc 只关全屏不关底层弹窗；svgSize 单测通过。
+- 桌面 Mermaid 验收：MermaidViewer 在编辑器/编辑预览/教程三处渲染真实 SVG；全屏放大弹窗打开后点放大按钮 SVG 尺寸增大、百分比变化、Esc 只关全屏不关底层弹窗；Ctrl+滚轮不改变应用整体 zoom；`.mermaid-edit-body` 原有 grid 布局未被破坏；`svgSize` 单测通过。
 
 ## 10. 执行顺序建议（交给 writing-plans 细化）
 

@@ -5,6 +5,7 @@ import { isDark } from '../composables/useTheme'
 import { settings } from '../composables/useSettings'
 import { renderMermaidDiagram } from '../utils/mermaid'
 import AppIcon from './AppIcon.vue'
+import MermaidViewer from './MermaidViewer.vue'
 
 const props = defineProps(nodeViewProps)
 const code = computed(() => String(props.node.attrs.code ?? ''))
@@ -200,13 +201,15 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
-    <div class="mermaid-output" @dblclick="startEdit">
-      <div v-if="error" class="mermaid-error">
+    <div v-if="error" class="mermaid-output">
+      <div class="mermaid-error">
         <strong>Mermaid 语法错误：</strong>
         <pre>{{ error }}</pre>
       </div>
-      <div v-else-if="svg" v-html="svg"></div>
-      <div v-else class="mermaid-empty">空图表，双击或点击「编辑源码」输入 Mermaid 代码</div>
+    </div>
+    <MermaidViewer v-else-if="svg" :svg="svg" :inline-max-height="480" />
+    <div v-else class="mermaid-output">
+      <div class="mermaid-empty">空图表，点击「编辑源码」输入 Mermaid 代码</div>
     </div>
 
     <Teleport to="body">
@@ -242,20 +245,16 @@ onBeforeUnmount(() => {
               <p class="mermaid-edit-hint">Tab 缩进 · Shift+Tab 取消缩进 · Ctrl+Enter 完成 · Esc 取消</p>
             </div>
             <div class="mermaid-edit-col">
-              <label class="mermaid-edit-label">实时预览</label>
-              <div class="mermaid-edit-preview">
-                <div v-if="previewLoading && !previewSvg" class="mermaid-edit-preview-status">
-                  正在渲染预览…
-                </div>
-                <div v-else-if="previewError" class="mermaid-edit-preview-error">
-                  <strong>语法错误：</strong>{{ previewError }}
-                </div>
-                <div
-                  v-else-if="previewSvg"
-                  class="mermaid-edit-preview-svg"
-                  v-html="previewSvg"
-                ></div>
-                <div v-else class="mermaid-edit-preview-status">输入 Mermaid 代码后显示实时预览</div>
+              <label class="mermaid-edit-label">实时预览（支持缩放与放大查看）</label>
+              <div v-if="previewLoading && !previewSvg" class="mermaid-edit-preview">
+                <div class="mermaid-edit-preview-status">正在渲染预览…</div>
+              </div>
+              <div v-else-if="previewError" class="mermaid-edit-preview">
+                <div class="mermaid-edit-preview-error"><strong>语法错误：</strong>{{ previewError }}</div>
+              </div>
+              <MermaidViewer v-else-if="previewSvg" :svg="previewSvg" :inline-max-height="340" class="mermaid-edit-preview-live" />
+              <div v-else class="mermaid-edit-preview">
+                <div class="mermaid-edit-preview-status">输入 Mermaid 代码后显示实时预览</div>
               </div>
             </div>
           </div>
@@ -350,6 +349,13 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--panel);
+}
+.mermaid-edit-preview-live {
+  flex: 1;
+  min-height: 320px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
 }
 .mermaid-edit-preview-svg {
   width: 100%;

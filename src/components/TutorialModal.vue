@@ -17,6 +17,7 @@ import {
   type TutorialExample,
 } from '../tutorials/content'
 import { renderMermaidDiagram } from '../utils/mermaid'
+import MermaidViewer from './MermaidViewer.vue'
 import AppIcon from './AppIcon.vue'
 
 interface PreviewState {
@@ -388,7 +389,14 @@ onBeforeUnmount(() => {
                 <h4 class="tutorial-card-title">{{ example.title }}</h4>
                 <p class="tutorial-card-desc">{{ example.description }}</p>
               </div>
-              <div v-if="example.mermaid" class="tutorial-preview">
+              <MermaidViewer
+                v-if="example.mermaid && previews[example.id]?.svg"
+                :svg="previews[example.id]?.svg || ''"
+                :inline-max-height="230"
+                compact
+                class="tutorial-mv-card"
+              />
+              <div v-else-if="example.mermaid" class="tutorial-preview">
                 <div v-if="previews[example.id]?.loading" class="tutorial-preview-status">
                   正在渲染预览…
                 </div>
@@ -398,11 +406,6 @@ onBeforeUnmount(() => {
                 >
                   <strong>语法错误：</strong>{{ previews[example.id]?.error }}
                 </div>
-                <div
-                  v-else-if="previews[example.id]?.svg"
-                  class="tutorial-preview-svg"
-                  v-html="previews[example.id]?.svg"
-                ></div>
                 <div v-else class="tutorial-preview-status">切换后自动生成预览</div>
               </div>
               <pre class="tutorial-code"><code>{{ example.code }}</code></pre>
@@ -663,6 +666,12 @@ onBeforeUnmount(() => {
   font-size: 11.5px;
   line-height: 1.6;
   color: var(--muted);
+}
+.tutorial-mv-card {
+  min-height: 140px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
 }
 .tutorial-preview {
   display: flex;
