@@ -4,7 +4,7 @@
 
 > 说明：v0.2.0 与 v0.4.0 曾创建内部标签但未在 GitHub Releases 正式发布，其改动已分别并入 v0.3.0 与 v0.5.0。
 
-## [Unreleased]
+## [0.8.0] - 2026-12-23
 
 ### 修复：Mermaid 图表编辑
 
@@ -121,6 +121,7 @@
 ---
 
 **版本链接**：
+[0.8.0](https://github.com/dby321/openTypora/releases/tag/v0.8.0) ·
 [0.7.0](https://github.com/dby321/openTypora/releases/tag/v0.7.0) ·
 [0.6.0](https://github.com/dby321/openTypora/releases/tag/v0.6.0) ·
 [0.5.0](https://github.com/dby321/openTypora/releases/tag/v0.5.0) ·

@@ -283,7 +283,7 @@ function parseLegacyXmindXml(xml: string): MindMapDocument {
 export function exportXMindBytes(doc: MindMapDocument): Uint8Array {
   const content = doc.sheets.map(sheetToXmind)
   const metadata = {
-    creator: { name: 'openTypora', version: '0.7.0' },
+    creator: { name: 'openTypora', version: '0.8.0' },
     activeSheetId: doc.sheets[0]?.id || '',
   }
   const manifest = {
