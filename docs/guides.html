@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>教程中心 — openTypora</title>
+    <meta name="description" content="openTypora 软件使用教程、Markdown 教程、Mermaid 图表教程，以及从零实现同类编辑器的技术学习路线。" />
+    <link rel="icon" type="image/png" href="./assets/icon.png" />
+    <link rel="stylesheet" href="./style.css" />
+    <style>
+      .nav-links a.active { color: var(--text); font-weight: 600; }
+      .guide-tabs { max-width: var(--max); margin: 0 auto; padding: 0 24px; display: flex; flex-wrap: wrap; gap: 8px; }
+      .guide-tab { padding: 9px 18px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); color: var(--muted); font-size: 0.9rem; cursor: pointer; transition: all .15s ease; }
+      .guide-tab:hover { color: var(--text); border-color: var(--primary); }
+      .guide-tab.active { background: var(--primary); border-color: var(--primary); color: var(--primary-contrast); font-weight: 600; }
+      .guide-content { max-width: var(--max); margin: 0 auto; padding: 24px; }
+      .guide-pane { display: none; }
+      .guide-pane.active { display: block; }
+      .guide-section { padding: 24px; margin-bottom: 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--panel); box-shadow: var(--shadow-card); }
+      .guide-section h2 { margin: 0 0 10px; font-size: 1.35rem; }
+      .guide-section h3 { margin: 20px 0 8px; font-size: 1.05rem; }
+      .guide-section p, .guide-section li { font-size: 0.94rem; line-height: 1.8; color: var(--muted); }
+      .guide-section a { color: var(--primary); }
+      .guide-section code { padding: 1px 6px; border-radius: 5px; border: 1px solid var(--border); background: var(--bg-soft); color: var(--text); font-family: "JetBrains Mono", Consolas, monospace; font-size: 0.86em; }
+      .guide-section pre { margin: 10px 0; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-soft); overflow-x: auto; }
+      .guide-section pre code { padding: 0; border: none; background: none; font-size: 0.84rem; line-height: 1.65; }
+      .guide-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.9rem; }
+      .guide-table th, .guide-table td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+      .guide-table th { background: var(--panel-2); color: var(--text); }
+      .guide-table td { color: var(--muted); }
+      .roadmap { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+      .roadmap-card { padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+      .roadmap-card strong { display: block; margin-bottom: 6px; color: var(--text); }
+      .roadmap-card p { margin: 0; font-size: 0.84rem; }
+    </style>
+  </head>
+  <body>
+    <div class="bg-glow" aria-hidden="true"></div>
+    <header class="nav">
+      <div class="nav-inner">
+        <a class="brand" href="index.html"><img src="./assets/icon.png" alt="openTypora 图标" width="36" height="36" /><span>openTypora</span></a>
+        <nav class="nav-links" aria-label="主导航">
+          <a href="index.html#features">功能</a>
+          <a href="index.html#demo">语法演示</a>
+          <a href="plugins.html">插件市场</a>
+          <a href="guides.html" class="active">教程中心</a>
+          <a href="index.html#download">下载</a>
+        </nav>
+        <div class="nav-actions">
+          <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换明暗主题" title="切换明暗主题">
+            <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2v2.4M12 19.6V22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2 12h2.4M19.6 12H22M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7" /></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2Z" /></svg>
+          </button>
+          <a class="btn btn-primary btn-sm" href="index.html#download">立即下载</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" style="padding-bottom: 24px">
+        <div class="hero-copy">
+          <span class="eyebrow">DOCUMENTATION · 教程中心</span>
+          <h1>从入门到自研，<span class="grad">一站掌握</span></h1>
+          <p class="lead">软件使用教程、Markdown 语法、Mermaid 17 种图表，以及「如果自己实现一款同类软件需要学习哪些知识」的完整路线图。</p>
+        </div>
+      </section>
+
+      <div class="guide-tabs" role="tablist">
+        <button class="guide-tab active" data-target="software" type="button">软件使用教程</button>
+        <button class="guide-tab" data-target="markdown" type="button">Markdown 教程</button>
+        <button class="guide-tab" data-target="mermaid" type="button">Mermaid 教程</button>
+        <button class="guide-tab" data-target="build" type="button">自研同类软件学习路线</button>
+      </div>
+
+      <div class="guide-content">
+        <section id="software" class="guide-pane active">
+          <div class="guide-section">
+            <h2>1. 安装与首次启动</h2>
+            <p>从 <a href="index.html#download">下载页</a> 获取 Windows / macOS / Linux 安装包；也可安装 <a href="plugins.html">插件市场</a> 页面下载的 IDEA 插件与浏览器扩展。首次打开建议：</p>
+            <ol>
+              <li>点击工具栏「使用教程」按钮，浏览 Markdown / Mermaid 示例并一键插入文档试写。</li>
+              <li>在「设置 → 外观与主题」中选择 36 套主题之一与浅色 / 深色模式。</li>
+              <li>输入 <code>/</code> 体验斜杠命令联想，选中文字后右键体验格式菜单。</li>
+            </ol>
+          </div>
+          <div class="guide-section">
+            <h2>2. 写作、批注与思维导图</h2>
+            <p>支持所见即所得编辑、源码模式（<code>Ctrl+/</code>）、大纲、查找替换、脚注、目录、公式、表格与代码块语言标签。选中文字后点击批注按钮或按 <code>Ctrl+Alt+M</code> 添加批注；批注也可通过 <code>{>>@./notes/review.md<<}</code> 引用相对路径批注文件。</p>
+            <p>内置 XMind 思维导图编辑器可打开 / 保存 <code>.xmind</code> 文件；在 Markdown 中独立一行写 <code>![导图](./assets/plan.xmind)</code> 或 <code>@import "./assets/plan.xmind"</code> 即可嵌入实时预览，也可一键插入导图 PNG 图片。</p>
+          </div>
+          <div class="guide-section">
+            <h2>3. 插件市场、云同步与 AI 终端</h2>
+            <p>工具栏拼图图标打开「插件市场」，可安装 TODO 清单、看小说、日历等官方插件，并支持分类下拉筛选与搜索。</p>
+            <p>「设置 → 云同步」默认关闭，开启后支持 WebDAV、夸克网盘与百度网盘（通过官方客户端本地同步目录），支持冲突副本保留与删除同步开关。「设置 → AI 与终端」提供类似 CC Switch 的配置管理与内置终端，可写入 Claude Code / Codex 本机配置并注入环境变量运行 CLI 命令。</p>
+            <p>更多细节见 <a href="https://github.com/dby321/openTypora/wiki" target="_blank" rel="noopener">项目 Wiki</a>。</p>
+          </div>
+        </section>
+
+        <section id="markdown" class="guide-pane">
+          <div class="guide-section">
+            <h2>Markdown 基础语法</h2>
+            <table class="guide-table">
+              <thead><tr><th>效果</th><th>写法</th></tr></thead>
+              <tbody>
+                <tr><td>标题</td><td><code># 一级</code> ~ <code>###### 六级</code></td></tr>
+                <tr><td>粗体 / 斜体 / 粗斜体</td><td><code>**粗体**</code> <code>*斜体*</code> <code>***粗斜体***</code></td></tr>
+                <tr><td>删除线 / 高亮 / 下划线</td><td><code>~~删除线~~</code> <code>==高亮==</code> <code>&lt;u&gt;下划线&lt;/u&gt;</code></td></tr>
+                <tr><td>上标 / 下标</td><td><code>x^2^</code> <code>H~2~O</code></td></tr>
+                <tr><td>列表 / 任务列表</td><td><code>- 项目</code> <code>1. 项目</code> <code>- [x] 完成</code></td></tr>
+                <tr><td>引用 / 分割线</td><td><code>&gt; 引用</code> <code>---</code></td></tr>
+                <tr><td>代码</td><td><code>`行内代码`</code> 与 <code>```javascript ... ```</code></td></tr>
+                <tr><td>链接 / 图片</td><td><code>[文字](https://...)</code> <code>![说明](./assets/a.png)</code></td></tr>
+                <tr><td>表格</td><td><code>| 列1 | 列2 |</code> + <code>| --- | --- |</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="guide-section">
+            <h2>进阶语法</h2>
+            <pre><code>行内公式：$E = mc^2$
+块级公式：
+$$
+\int_0^1 x\,dx = \frac{1}{2}
+$$
+
+脚注引用[^1]
+[^1]: 脚注内容
+
+[toc]
+---
+title: 文档标题
+---
+批注：文字{>>批注内容<<} 或 {>>@./notes/review.md<<}
+XMind 嵌入：![导图](./assets/plan.xmind)</code></pre>
+            <p>首页「Markdown 语法打字演示」会逐字演示 22 种语法及对应排版效果。</p>
+          </div>
+        </section>
+
+        <section id="mermaid" class="guide-pane">
+          <div class="guide-section">
+            <h2>Mermaid 图表入门</h2>
+            <p>在独立代码块中使用 <code>```mermaid</code> 即可渲染图表。点击图表右上角「编辑源码」或双击图表会打开主题化弹窗编辑器，带实时预览、错误行号提示、Tab 缩进、Ctrl+Enter 完成与 Esc 取消。</p>
+            <pre><code>```mermaid
+flowchart TD
+  A[开始] --> B{需要帮助}
+  B -->|是| C[查看教程]
+  B -->|否| D[继续写作]
+```</code></pre>
+          </div>
+          <div class="guide-section">
+            <h2>17 种内置示例（含泳道图）</h2>
+            <p>流程图、<strong>泳道图（swimlane）</strong>、方向调整、子图分组、时序图、类图、状态图、ER 图、Git 分支图、甘特图、时间线、饼图、象限图、桑基图、XY 图表、思维导图与看板。泳道图示例：</p>
+            <pre><code>```mermaid
+swimlane LR
+  subgraph Customer
+    request[提交需求]
+    receive[收到回复]
+  end
+  subgraph Support
+    triage[分类问题]
+    answer[回复解决方案]
+  end
+  request --> triage
+  answer --> receive
+```</code></pre>
+            <p>在软件工具栏「使用教程 → Mermaid 图表」中，可通过下拉搜索直接定位「泳道图」并一键插入当前文档，所有示例均带实时预览。</p>
+          </div>
+        </section>
+
+        <section id="build" class="guide-pane">
+          <div class="guide-section">
+            <h2>如果自己实现一款同样的软件，需要学什么？</h2>
+            <p>openTypora 的架构是「Vue 3 前端编辑器 + Tauri 2 桌面壳 + Rust 后端服务」。建议按以下路线循序渐进，每一阶段都用一个可运行的小项目验证：</p>
+            <div class="roadmap">
+              <div class="roadmap-card"><strong>① 前端基础</strong><p>TypeScript、Vue 3 Composition API、Tailwind CSS、Pinia 状态管理；掌握组件、响应式与事件流。</p></div>
+              <div class="roadmap-card"><strong>② 富文本编辑器核心</strong><p>TipTap 3 / ProseMirror：Schema（Node / Mark / Attrs）、Selection、Transaction、Plugin、NodeView（VueNodeViewRenderer）、键盘快捷键与历史记录。</p></div>
+              <div class="roadmap-card"><strong>③ Markdown 双向解析</strong><p>marked 词法分析、自定义 block / inline tokenizer、@tiptap/markdown 的 parseMarkdown / renderMarkdown；理解 Markdown AST 与编辑器文档模型互转。</p></div>
+              <div class="roadmap-card"><strong>④ 桌面壳与系统调用</strong><p>Tauri 2：Rust Command、invoke / isTauri、capabilities 权限、对话框、窗口管理、convertFileSrc 与资源协议。</p></div>
+              <div class="roadmap-card"><strong>⑤ Rust 后端能力</strong><p>文件读写与 base64 二进制、ZIP 打包/解包（fflate 前端或 zip crate）、SHA-256 增量同步、冲突处理、子进程执行终端命令。</p></div>
+              <div class="roadmap-card"><strong>⑥ 富内容渲染</strong><p>KaTeX 公式、Mermaid 图表（含泳道图）、lowlight 代码高亮、docx 导出、HTML/PDF 打印样式。</p></div>
+              <div class="roadmap-card"><strong>⑦ XMind 文件与布局</strong><p>XMind 的 ZIP 结构（content.json / metadata.json / manifest.json）、树布局算法、SVG 与 PNG 渲染、相对路径嵌入 MarkDown。</p></div>
+              <div class="roadmap-card"><strong>⑧ 交互体验与扩展</strong><p>斜杠命令联想、右键上下文菜单、主题系统（CSS 变量）、搜索高亮、插件市场 Manifest 注册表与权限模型。</p></div>
+              <div class="roadmap-card"><strong>⑨ 云同步与 AI/终端</strong><p>WebDAV 协议（PROPFIND / PUT / GET / DELETE）、本地网盘同步目录、环境变量管理、CLI 配置读写与安全备份。</p></div>
+              <div class="roadmap-card"><strong>⑩ 工程化与发布</strong><p>GitHub Actions 多平台打包、tag 触发 Release、自动化测试（Rust 单元测试 + 浏览器端到端测试）、语义化版本与 CHANGELOG。</p></div>
+            </div>
+          </div>
+          <div class="guide-section">
+            <h2>推荐学习顺序与源码索引</h2>
+            <ol>
+              <li>先做一个最小 Vue 3 + Tauri 2 应用，打通 <code>invoke</code> 读写文件。</li>
+              <li>接入 TipTap 3，实现标题、粗体、列表与 Markdown 源码双向转换。</li>
+              <li>逐步添加自定义 Node（公式、Mermaid、批注、XMind、TOC）与 Vue NodeView。</li>
+              <li>补齐 Rust 命令、同步引擎、导出与插件系统。</li>
+            </ol>
+            <p>本仓库对应模块：<code>src/extensions/</code>（自定义 Markdown 节点）、<code>src/components/</code>（NodeView 与对话框）、<code>src/mindmap/</code>（XMind 文件与布局）、<code>src-tauri/src/</code>（Rust 命令与同步引擎）、<code>plugins/CONTRIBUTING.md</code>（插件贡献）、<code>.github/workflows/release.yml</code>（自动发布）。</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <div class="footer-brand"><img src="./assets/icon.png" alt="" width="44" height="44" /><div><strong>openTypora</strong><p>简洁、优雅的所见即所得 Markdown 编辑器</p></div></div>
+        <div class="footer-links">
+          <a href="index.html">首页</a><a href="plugins.html">插件市场</a>
+          <a href="https://github.com/dby321/openTypora/wiki" target="_blank" rel="noopener">Wiki</a>
+          <a href="https://github.com/dby321/openTypora" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+      <p class="copyright">© 2026 openTypora · Built with Tauri 2, Vue 3 &amp; TipTap.</p>
+    </footer>
+    <script src="./app.js"></script>
+    <script>
+      (function () {
+        var tabs = document.querySelectorAll('.guide-tab');
+        var panes = document.querySelectorAll('.guide-pane');
+        function activate(id) {
+          tabs.forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-target') === id); });
+          panes.forEach(function (p) { p.classList.toggle('active', p.id === id); });
+          if (history.replaceState) history.replaceState(null, '', '#/' + id);
+        }
+        tabs.forEach(function (t) { t.addEventListener('click', function () { activate(t.getAttribute('data-target')); }); });
+        var hash = (location.hash || '').replace(/^#\/?/, '');
+        if (['software', 'markdown', 'mermaid', 'build'].indexOf(hash) >= 0) activate(hash);
+      })();
+    </script>
+  </body>
+</html>

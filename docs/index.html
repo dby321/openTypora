@@ -20,6 +20,7 @@
   </head>
   <body>
     <div class="bg-glow" aria-hidden="true"></div>
+    <div id="cursor-glow" class="cursor-glow" aria-hidden="true"></div>
 
     <header class="nav">
       <div class="nav-inner">
@@ -29,8 +30,11 @@
         </a>
         <nav class="nav-links" aria-label="主导航">
           <a href="#features">功能</a>
+          <a href="#demo">语法演示</a>
           <a href="#preview">预览</a>
           <a href="plugins.html">插件市场</a>
+          <a href="guides.html">教程中心</a>
+          <a href="#share">分享</a>
           <a href="#download">下载</a>
           <a href="#start">快速开始</a>
         </nav>
@@ -69,11 +73,18 @@
           <span class="eyebrow">Tauri 2 · Vue 3 · TipTap · MIT 开源</span>
           <h1>
             专注写作的<br />
-            <span class="grad">所见即所得</span> Markdown 编辑器
+            <span id="typewriter-title" class="grad typewriter" data-text="所见即所得 Markdown 编辑器"></span>
           </h1>
           <p class="lead">
             输入 Markdown 即刻呈现排版效果，光标保持在原位。原生轻量、启动迅速、离线可用，跨 Windows、macOS 与 Linux。
           </p>
+          <div class="hero-badges" aria-label="项目状态徽章">
+            <img src="https://img.shields.io/github/v/release/dby321/openTypora?label=release" alt="Release" />
+            <img src="https://img.shields.io/github/stars/dby321/openTypora?style=social" alt="Stars" />
+            <img src="https://img.shields.io/github/downloads/dby321/openTypora/total" alt="Downloads" />
+            <img src="https://img.shields.io/github/actions/workflow/status/dby321/openTypora/release.yml?label=build" alt="Build" />
+            <img src="https://img.shields.io/github/license/dby321/openTypora" alt="License" />
+          </div>
           <div class="hero-actions">
             <a
               class="btn btn-primary"
@@ -421,6 +432,86 @@ pnpm tauri dev</code></pre>
           </div>
         </div>
       </section>
+      <section id="demo" class="section">
+        <div class="section-head reveal">
+          <span class="eyebrow">LIVE TYPING DEMO</span>
+          <h2>Markdown 语法打字演示</h2>
+          <p>选择任意语法，观看逐字输入与最终排版效果；涵盖标题、样式、列表、代码、表格、公式、批注、XMind 与 Mermaid 等。</p>
+        </div>
+        <div class="demo-panel reveal">
+          <div class="demo-controls">
+            <select id="demo-select" class="demo-select" aria-label="选择要演示的 Markdown 语法"></select>
+            <button id="demo-replay" class="btn btn-ghost btn-sm" type="button">重播打字</button>
+            <span id="demo-tip" class="market-count"></span>
+          </div>
+          <div class="demo-grid">
+            <div class="demo-code-box">
+              <div class="demo-box-head">Markdown 源码（逐字输入）</div>
+              <pre id="demo-code" class="demo-code"></pre>
+            </div>
+            <div class="demo-preview-box">
+              <div class="demo-box-head">实时排版效果</div>
+              <div id="demo-preview" class="demo-preview"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="share" class="section">
+        <div class="section-head reveal">
+          <span class="eyebrow">SHARE KIT</span>
+          <h2>一键分享到 20+ 国内外平台</h2>
+          <p>已为小红书、B站、知乎、X、Product Hunt 等平台提前写好差异化分享文案；点击平台即可复制或直达分享页。</p>
+        </div>
+        <div class="share-panel reveal">
+          <div class="share-controls">
+            <select id="share-group" class="share-select" aria-label="分享平台分组">
+              <option value="全部">全部平台</option>
+              <option value="国内">国内平台</option>
+              <option value="海外">海外平台</option>
+            </select>
+            <span id="share-count" class="market-count"></span>
+          </div>
+          <div id="share-platforms" class="share-grid"></div>
+          <textarea id="share-copy" class="share-copy-area" aria-label="分享文案" spellcheck="false"></textarea>
+          <div class="share-controls" style="margin-top: 10px">
+            <button id="share-copy-btn" class="btn btn-primary btn-sm" type="button">复制当前平台文案</button>
+            <a id="share-open-btn" class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener" style="display:none">打开分享页</a>
+            <span id="share-note" class="share-note"></span>
+          </div>
+        </div>
+      </section>
+
+      <section id="community" class="section">
+        <div class="section-head reveal">
+          <span class="eyebrow">COMMUNITY</span>
+          <h2>Star 趋势与教程中心</h2>
+          <p>查看项目 Star 曲线，或进入教程中心学习软件使用、Markdown、Mermaid 与「如何自研同类编辑器」。</p>
+        </div>
+        <div class="guide-grid">
+          <a class="guide-card reveal" href="guides.html#software">
+            <h3>软件使用教程</h3>
+            <p>安装、编辑、批注、XMind、插件市场、云同步、AI 配置与内置终端。</p>
+          </a>
+          <a class="guide-card reveal" href="guides.html#markdown">
+            <h3>Markdown 完整教程</h3>
+            <p>从标题与列表到公式、脚注、批注与相对路径嵌入，配合打字演示。</p>
+          </a>
+          <a class="guide-card reveal" href="guides.html#mermaid">
+            <h3>Mermaid 图表教程</h3>
+            <p>17 种图表语法与弹窗编辑方式，含泳道图、时序图、桑基图等。</p>
+          </a>
+          <a class="guide-card reveal" href="guides.html#build">
+            <h3>如何自研同类软件</h3>
+            <p>Tauri 2、Vue 3、TipTap / ProseMirror、Rust 与 Markdown 引擎学习路线。</p>
+          </a>
+        </div>
+        <p style="margin-top: 18px; text-align: center">
+          <a class="star-chart" href="https://star-history.com/#dby321/openTypora&Date" target="_blank" rel="noopener">
+            <img src="https://api.star-history.com/svg?repos=dby321/openTypora&type=Date" alt="openTypora Star History" style="max-width:100%;height:auto;display:block" />
+          </a>
+        </p>
+      </section>
     </main>
 
     <footer class="footer">
@@ -443,5 +534,6 @@ pnpm tauri dev</code></pre>
     </footer>
 
     <script src="./app.js"></script>
+    <script src="./interactive.js"></script>
   </body>
 </html>

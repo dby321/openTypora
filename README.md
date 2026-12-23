@@ -1,8 +1,23 @@
 # openTypora
 
+[![Release](https://img.shields.io/github/v/release/dby321/openTypora?label=release)](https://github.com/dby321/openTypora/releases/latest)
+[![Stars](https://img.shields.io/github/stars/dby321/openTypora?style=social)](https://github.com/dby321/openTypora/stargazers)
+[![Forks](https://img.shields.io/github/forks/dby321/openTypora?style=social)](https://github.com/dby321/openTypora/forks)
+[![Downloads](https://img.shields.io/github/downloads/dby321/openTypora/total)](https://github.com/dby321/openTypora/releases)
+[![Release Build](https://img.shields.io/github/actions/workflow/status/dby321/openTypora/release.yml?label=release%20build)](https://github.com/dby321/openTypora/actions/workflows/release.yml)
+[![Issues](https://img.shields.io/github/issues/dby321/openTypora)](https://github.com/dby321/openTypora/issues)
+[![License: MIT](https://img.shields.io/github/license/dby321/openTypora)](LICENSE)
+[![Wiki](https://img.shields.io/badge/wiki-docs-blue)](https://github.com/dby321/openTypora/wiki)
+
 Typora 风格的所见即所得 Markdown 编辑器，内置 XMind 风格思维导图，基于 [Tauri 2](https://v2.tauri.app/) + Vue 3 + TipTap 构建。原生桌面应用，体积小、启动快，支持离线使用。
 
-项目主页：**https://dby321.github.io/openTypora/** ｜ 更新日志：[CHANGELOG.md](CHANGELOG.md)
+项目主页：**https://dby321.github.io/openTypora/** ｜ 更新日志：[CHANGELOG.md](CHANGELOG.md) ｜ 插件市场：[官网插件市场](https://dby321.github.io/openTypora/plugins.html) ｜ 使用文档：[项目 Wiki](https://github.com/dby321/openTypora/wiki)
+
+## Star 趋势
+
+<a href="https://star-history.com/#dby321/openTypora&Date" target="_blank" rel="noopener">
+  <img src="https://api.star-history.com/svg?repos=dby321/openTypora&type=Date" alt="openTypora Star History" width="640" />
+</a>
 
 ## 功能
 
