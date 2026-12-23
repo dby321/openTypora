@@ -2,14 +2,14 @@ import { computed, ref } from 'vue'
 import { matchReleaseAssets, type DownloadAsset, type MatchedRelease } from '../utils/release'
 
 const REPO_RELEASES = 'https://github.com/dby321/openTypora/releases'
-const FALLBACK_TAG = 'v0.8.0'
+const FALLBACK_TAG = 'v0.9.0'
 const fallbackRaw = [
-  { name: 'openTypora_0.8.0_x64-setup.exe', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.8.0/openTypora_0.8.0_x64-setup.exe' },
-  { name: 'openTypora_0.8.0_x64_en-US.msi', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.8.0/openTypora_0.8.0_x64_en-US.msi' },
-  { name: 'openTypora_0.8.0_amd64.AppImage', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.8.0/openTypora_0.8.0_amd64.AppImage' },
-  { name: 'openTypora_0.8.0_amd64.deb', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.8.0/openTypora_0.8.0_amd64.deb' },
-  { name: 'openTypora-0.8.0-1.x86_64.rpm', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.8.0/openTypora-0.8.0-1.x86_64.rpm' },
-  { name: 'openTypora_0.8.0_universal.dmg', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.8.0/openTypora_0.8.0_universal.dmg' },
+  { name: 'openTypora_0.9.0_x64-setup.exe', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.9.0/openTypora_0.9.0_x64-setup.exe' },
+  { name: 'openTypora_0.9.0_x64_en-US.msi', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.9.0/openTypora_0.9.0_x64_en-US.msi' },
+  { name: 'openTypora_0.9.0_amd64.AppImage', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.9.0/openTypora_0.9.0_amd64.AppImage' },
+  { name: 'openTypora_0.9.0_amd64.deb', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.9.0/openTypora_0.9.0_amd64.deb' },
+  { name: 'openTypora-0.9.0-1.x86_64.rpm', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.9.0/openTypora-0.9.0-1.x86_64.rpm' },
+  { name: 'openTypora_0.9.0_universal.dmg', browser_download_url: 'https://github.com/dby321/openTypora/releases/download/v0.9.0/openTypora_0.9.0_universal.dmg' },
 ]
 
 const version = ref(FALLBACK_TAG)
