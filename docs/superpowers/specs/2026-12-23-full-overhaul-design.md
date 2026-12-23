@@ -64,7 +64,7 @@
 
 ### 3.4 插件右侧栏
 
-- 方案 A（选用）：**VS Code 式右侧活动栏图标 + 可折叠/可调宽右侧面板**，启用插件出现在活动栏、支持拖拽重排（含从市场卡片拖入右侧启用并固定），点击图标在右侧面板内联运行插件（KeepAlive 保留状态）；市场弹窗只负责浏览/安装/卸载，不再内嵌插件运行，避免两个实例同时挂载。命令面板和已安装插件的「打开」均打开右侧栏。
+- 方案 A（选用）：**VS Code 式右侧活动栏图标 + 可折叠/可调宽右侧面板**，启用插件出现在活动栏、**右侧活动栏图标之间直接拖拽调整顺序**（另提供上移/下移菜单照顾触屏与键盘用户），点击图标在右侧面板内联运行插件（KeepAlive 保留状态）；市场弹窗只负责浏览/安装/卸载，不再内嵌插件运行。命令面板和已安装插件的「打开」均打开右侧栏。**不做跨模态弹窗往右侧栏拖拽**（市场模态遮罩物理上挡住右侧栏，该交互不可达）。
 - 方案 B（不选）：继续在弹窗里加标签页。仍然遮挡编辑器，不能边写作边用 TODO/日历。
 - 方案 C（不选）：浮动小窗。窗口拖拽与边界碰撞复杂，移动端体验差。
 
@@ -104,7 +104,7 @@
 
 - 拆分 watcher：
   - 会话 `writeSession`：只 watch `[store.activeId, ...store.tabs.map(t => t.path)]`（浅数组 watch，仅比较路径字符串与 activeId，绝不拼接正文），保证切换标签立即更新 `activePath`。
-  - 未命名草稿：watch 轻量签名 `store.tabs.filter(t => !t.path && t.dirty).map(t => t.id + ':' + t.title + ':' + t.content.length).join('|')`（只读字符串长度，O(1) 不复制内容）+ 合并标题变化；500ms 防抖回调里再读取 `tab.content` 写 localStorage。把回调参数 `tabs` 改为函数内部实时从 store 读取，不捕获跨 await 的引用。
+  - 未命名草稿：给 `Tab` 增加 `version: number`（初始 0），`store.updateContent` 每次写入 `content` 同时 `tab.version += 1`（不持久化到草稿文件字段）。草稿 watcher 源改为轻量签名 `store.tabs.filter(t => !t.path && t.dirty).map(t => t.id + ':' + t.version + ':' + t.title).join('|')`——O(标签数) 只读数字与短标题，不复制正文，且**等长字符替换/撤销回等长内容时 version 仍递增，绝不漏存草稿**。500ms 防抖回调里实时从 store 读取当前 `tab.content` 写 localStorage（不捕获跨 await 的 tabs 引用）。
 - `autoSaveDirtyTabs`：
   - 新增 `autoSaveInFlight` 标志，防止 interval 重叠执行导致慢写入乱序覆盖。
   - 进入循环前 `flushEditorContent()`。
@@ -191,8 +191,8 @@ Rust 测试：
   - 标题栏：标签列表（每个会话一个 tab，标题显示 shell 名，如 `powershell`、`bash`，若绑定 AI profile 显示小圆点/徽标；已退出会话显示「已退出 (code)」），右侧按钮：
     - `+` 新建终端（带小下拉选 shell：Windows 为 PowerShell / CMD；或带「使用当前 AI 配置新建」项）
     - 当前 AI profile 选择小下拉（无注入 / 跟随 activeId / 指定 profile）——作用于新建会话
-    - 「在终端运行 Claude」「运行 Codex」快捷按钮（新建或复用当前 shell 会话并发送 `claude`/`codex` 命令）
-    - 隐藏面板（chevron 下箭头 / Ctrl+`）、清空（xterm.clear()）、终止当前会话（trash 图标，杀进程）
+    - 「在终端运行 Claude」「运行 Codex」快捷按钮：**一律新建一个独立终端会话**（绑定目标 AI profile：Claude 注入 ANTHROPIC_* env，Codex 调 `prepare_codex_session_home` 注入 CODEX_HOME；tab 标题显示 `Claude · 配置名` / `Codex · 配置名` 并记录 profileId）。**绝不复用任意现有 shell**（避免把命令发进正在运行的 vim/REPL/别的 agent，或沿用错误 profile 环境变量）。启动 PTY 后把 `claude` 或 `codex` 命令文本 + 回车写入 PTY（PTY 输入队列缓冲到 shell 可读后执行；Codex 临时目录在会话存活期内保留，退出后清理）。普通工具栏「打开终端」按钮只展开面板并聚焦当前未退出会话，没有活跃会话才新建默认 shell。
+    - 隐藏面板（chevron 下箭头）、最大化/恢复（在设置高度与占满工作区可用高度之间切换，状态记 `terminalMaximized`）、清空（xterm.clear()）、终止当前会话（trash 图标，杀 PTY 进程）。Ctrl+反引号 作为全局显隐快捷键。
   - 终端主体容器常驻 DOM（面板隐藏或切换 tab 用 `v-show` 隐藏容器而不销毁 xterm 实例和 PTY 进程）；切回时 nextTick `fitAddon.fit()` 并聚焦。
 - xterm 配置：`fontFamily: "JetBrains Mono","Cascadia Code",Consolas,monospace`、字号 13、lineHeight 1.25、cursorBlink、scrollback 5000、convertEol: false（PTTY 原生 CRLF 流直接交给 xterm）、theme 随应用 `isDark` 与 CSS 变量切换（监听主题变化调 `applyTheme`）、`allowProposedApi` 不需要。
 - 加载 addons：`FitAddon`、`WebLinksAddon`（终端内文件路径/URL 可点击，URL 通过 `openExternalUrl` 打开而非直接 webview 导航）。
@@ -201,7 +201,7 @@ Rust 测试：
   - 监听 Tauri 事件 `terminal:data`（过滤本组件 session id）把 base64 转 `Uint8Array` 后 `term.write(bytes)`；`terminal:exit` 标记 tab 状态并在终端末尾写一行提示，不自动关闭其他 tab。
   - 监听 `ResizeObserver` + `requestAnimationFrame` 合并调用 `fitAddon.fit()`，行列数变化时 `terminal_resize`。
 - 键盘隔离（关键 bug 预防）：
-  - `App.vue` 全局 `onKeydown` 开头若 `event.target` 在 `.xterm` 内或终端输入框聚焦则直接 return，防止终端里按 Ctrl+W/Ctrl+N/Ctrl+S/Ctrl+O/Ctrl+F/Esc 触发编辑器关标签、新建、保存、查找。
+  - `App.vue` 全局 `onKeydown` 顺序严格为：先处理 Escape 侧栏关闭与 **Ctrl+反引号 切换终端面板**（放在所有 target 早退之前，并 `preventDefault()`；xterm 的 `attachCustomKeyEventHandler` 遇到 Ctrl+反引号 也返回 false 阻止向 PTY 写控制字节）；再处理「`event.target` 在 `.xterm` 内、非 `.ProseMirror` 的 input/textarea/select 或非 ProseMirror contenteditable 内则 return」；最后走其余全局 Ctrl/Cmd 快捷键（Ctrl+W/N/S/O/F 等）。终端聚焦时 Ctrl+反引号 能关闭面板且不会发字节给 shell。
   - xterm `attachCustomKeyEventHandler` 处理 Ctrl+Shift+C 复制选区、Ctrl+Shift+V 或浏览器 paste 粘贴到 PTY（换行转 `\r`）；普通 Ctrl+V 在 PowerShell/bash 交由 PSReadLine/shell 处理（可保留浏览器 paste 事件写入 PTY）。
   - 移除旧的「Esc 关闭终端」行为；新增全局 `Ctrl+`` 切换终端面板显示/隐藏（仅桌面端，且不在 mindmap 打开时）。
 - 新建会话默认 cwd：优先当前工作区根目录 `workspaceRoot`，其次活动已保存文档所在目录，其次上次选择/创建的 cwd（localStorage），最后不传由后端用 home。
@@ -220,21 +220,28 @@ Rust 测试：
 - `buildProfileEnv(profile)`：
   - claude：`ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_MODEL` + 合法 extraEnv。
   - codex/openai：`OPENAI_API_KEY`、`OPENAI_BASE_URL`（去掉误导性的双 `OPENAI_API_BASE`？注意 Codex CLI 主要读 config.toml 的 model_provider，环境变量 OPENAI_BASE_URL 部分版本读取；保留 `OPENAI_BASE_URL`，去掉冗余 `OPENAI_API_BASE` 或保留在兼容测试？决策：只保留通用 `OPENAI_BASE_URL` 与 `OPENAI_API_KEY`、`OPENAI_MODEL`，减少污染；Codex 持久化写入时写 config.toml provider 段，环境变量注入适合 Codex 自定义 provider 配合配置或 OpenAI 兼容工具。UI 对 Codex 明确提示「会话环境注入对读取 OPENAI_* 的 CLI 直接生效；Codex 持久切换 provider 请用写入配置」。）
-- 修复 `powershellEnv`：PowerShell 双引号字符串转义顺序 `\` -> 反引号`，`$` -> `` `$` ``，`"` -> `\`"`；同时转义/校验生成片段。附单测。
+  - 修复 `powershellEnv`：PowerShell 双引号字符串里的转义符是**反引号**（不是反斜杠）。顺序严格为：先把反引号替换为两个连续反引号，再把 `$` 替换为「反引号+`$`」，再把双引号替换为「反引号+双引号」；反斜杠路径保持原样不动。单测覆盖含 `$`、双引号、反引号与 Windows 反斜杠路径混合的 API Key。
+
+  参考实现（split/join 不用正则，彻底避开转义歧义）：`const b = String.fromCharCode(96); value.split(b).join(b + b).split('$').join(b + '$').split('"').join(b + '"')`。
 - 服务商预设（纯数据 `AI_PRESETS`）：Anthropic 官方、OpenAI 官方、DeepSeek、Moonshot Kimi、通义千问兼容接口、OpenRouter、Ollama 本地（`http://localhost:11434/v1` 免 key 或占位 key）——只预填 type/baseUrl/默认 model 提示，不内置任何密钥。
 
 Rust `ai.rs` 改造：
 1. `apply_claude_config`：
    - 若 `settings.json` 已存在且 JSON 解析失败或非对象：返回明确错误并停止，不覆盖原文件。
-   - 深合并保留所有非 env 字段与 env 中非本应用管理的键；对受管键 `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_MODEL` 及输入 extraEnv 中本次要设置的键：输入非空则写，输入留空则移除旧的受管键（修掉旧模型/URL 残留），不碰用户的 `ANTHROPIC_API_KEY` 等其他键。
+   - 受管键范围：3 个核心键（`ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_MODEL`）加上次由本应用记录写入的 extraEnv 键集合。受管键状态持久化在 `~/.opentypora/ai-managed.json`（结构 `{ claudeEnvKeys: string[] }`，原子写入；读取失败视为空数组）。每次写 Claude 前先从 env 移除「上次受管集合 ∪ 3 核心键」（用户后来删掉某个 extraEnv 键时旧值也被清掉，非本应用管理的自定义键不动），再写入本次非空受管值。仅当 `removeApiKey === true` 且备份成功时才额外移除已有 `ANTHROPIC_API_KEY`（默认不删用户原有键）。成功后原子写入新的 `claudeEnvKeys` 列表（包含本次非空写入的 extraEnv 键与核心键名）。
    - 若原文件存在，先备份到 `settings.json.opentypora.bak`（备份失败则返回错误不写入），再用 `write_atomic` 原子写入。
 2. `apply_codex_config`：
    - 用 `toml_edit::DocumentMut` 解析现有 `config.toml`（存在但解析失败则报错中止，绝不覆盖用户其他配置）。保留注释与未知字段（`mcp_servers`、`sandbox_mode`、`approval_policy`、`projects` 等）。
-   - provider id 使用稳定的 `opentypora-<profileId前8位字母数字>`（由前端 `input.providerId` 传入并校验只含 `[a-zA-Z0-9_-]`），不再覆盖内置 `[model_providers.openai]`。
+   - `AiConfigInput` 统一字段为 `profileId`（serde camelCase，Rust 字段 `profile_id`）与 `wireApi`，并新增 `removeApiKey: bool`（可选默认 false）。Rust 纯函数 `codex_provider_key(profile_id)` 生成稳定 provider key：`"opentypora-" + profile_id 只保留字母数字后小写的前 8 位`（不足 8 位用全部，全空回退 `"default"`）。不再覆盖内置 `[model_providers.openai]`。
    - 顶层设置 `model_provider = "<providerId>"`，model 非空写 `model`（为空则移除之前管理的 `model` 键避免串模型）；`[model_providers.<providerId>]` 下写 `name`、`base_url`（非空才写，空则移除旧项）、`env_key = "OPENAI_API_KEY"`、`wire_api = "responses"|"chat"`（来自 input.wireApi，默认 chat for custom）。
    - `auth.json`：存在且 JSON 损坏则报错中止；保留已有其他字段（如 OAuth tokens），仅当 apiKey 非空时更新 `OPENAI_API_KEY`；备份后用 `write_atomic` 写。注意不强制覆盖整个 `config.toml`。
 3. 新增 `read_ai_cli_status() -> AiCliStatus`：
    - 读取 `~/.claude/settings.json` 的受管 env 摘要（API Key 只回传掩码如 `sk-...1234`，绝不把完整 key 返回到 UI 展示状态框）、当前 model/baseUrl；`~/.codex/config.toml` 的 `model`、`model_provider` 与对应 provider 的 baseUrl/wire_api（toml_edit 解析失败返回提示文本而不 panic）。用于 UI「当前全局 CLI 配置」只读卡片，让程序员看清全局状态与当前会话配置的区别。
+5. 新增 `prepare_codex_session_home(input: AiConfigInput) -> Result<String, String>`（解决 Codex 主要读 config.toml 而非 OPENAI_BASE_URL、会话注入对 Codex 形同虚设的问题）：
+   - 在系统临时目录 `std::env::temp_dir()/opentypora-codex-<随机id>` 下创建隔离 CODEX_HOME（不在用户 `~/.codex` 内，也不改全局文件）。若用户全局 `~/.codex/config.toml` 存在，读取并用共享纯函数 `merge_codex_toml(existingToml, input)` 合入当前 profile 的 provider/model/wireApi 写入临时 `config.toml`（保留用户 mcp_servers、sandbox、approval 设置）；不存在则用空模板生成。`auth.json`：apiKey 非空则基于已有 auth（若有）写入 `OPENAI_API_KEY`；apiKey 为空且已有 auth.json 则复制原 auth 保留登录态。上面的 `apply_codex_config` 也复用同一个 `merge_codex_toml`（DRY，只维护一份合并测试）。
+   - 返回临时目录路径。前端 `terminal_create` 的 env 注入 `CODEX_HOME=<该目录>`（同时带 OPENAI_API_KEY 供兼容工具），在 shell 里直接运行 `codex` 即读取这套会话专属配置，**不污染全局 ~/.codex**。
+   - 清理闭环：前端把临时目录路径通过 `terminal_create` 新增的 `cleanupDirs: Option<Vec<String>>` 传给后端存入 `PtySession`；后端删除前严格校验 `dir.parent() == Some(std::env::temp_dir())` 且目录名以 `opentypora-codex-` 开头（防任意目录被 remove_dir_all），在子进程退出、terminal_kill、kill_all 时统一清理。TerminalManager 初始化时顺手清理 temp_dir 下修改时间超过 24 小时的残留 `opentypora-codex-*`（防应用崩溃残留）。
+   - UI 诚实提示：Claude 用环境变量会话注入；Codex 用临时隔离 CODEX_HOME 会话注入（关闭终端会话后临时配置目录自动清理）；长期生效再用「写入 CLI 全局配置」。Rust 单测覆盖临时目录生成、merge 正确、cleanupDirs 白名单（拒绝删除非前缀或非 temp 直属目录）。
 4. 新增 `test_ai_connection(input) -> AiTestResult { ok, status: Option<u16>, latencyMs: u64, message: String }`：
    - 用 `url::Url` 校验 http/https 且 host 非空；用已存在的 `ureq`（timeout 12s，`spawn_blocking`）请求模型列表端点：
      - claude：base 去掉尾部 `/`，若以 `/v1` 结尾拼 `/models` 否则拼 `/v1/models`；Header `x-api-key` + `anthropic-version: 2023-06-01`（若用户给的是中转站 bearer 鉴权返回 401，错误提示清晰）。
@@ -255,7 +262,7 @@ Rust `ai.rs` 改造：
   - 主操作按钮组（主次分明）：
     1. **在终端使用此配置**（主按钮，btn-primary）：把当前配置设为 active，打开底部终端并新建一个注入了该 profile env 的会话；可选旁边一键「启动 claude」/「启动 codex」。
     2. **测试连接**：显示 loading、延迟 ms、成功绿色/失败红色脱敏提示。
-    3. **写入 CLI 全局配置**：弹确认说明（覆盖哪些受管键、将备份到 .opentypora.bak、不会删除其他设置），确认后调用 `apply_ai_config`（Codex 传 profileId/wireApi）并刷新全局状态卡片。对 openai 类型明确说明写入的是应用内记录而非 Claude/Codex 原生文件。
+    3. **写入 CLI 全局配置**：弹确认说明（覆盖哪些受管键、将备份到 .opentypora.bak、不会删除其他设置；若检测到 Claude 全局 `env` 已有 `ANTHROPIC_API_KEY` 且当前将写入 `ANTHROPIC_AUTH_TOKEN`，额外提示可能并存冲突并给**默认不勾选**的复选框「同时移除已有的 ANTHROPIC_API_KEY」）。确认后调用 `apply_ai_config`（统一传 `profileId: profile.id`、`wireApi`、`removeApiKey`）并刷新全局状态卡片。对 openai 类型明确说明写入的是应用内记录而非 Claude/Codex 原生文件。
     4. 设为当前默认配置（终端「跟随当前配置」时使用）。
   - 环境变量预览框（默认掩码 API Key，点击「显示明文」才展开）：tab 切换 PowerShell / Bash，复制按钮使用正确的转义函数；提供「仅复制不含密钥版本」小按钮或说明。
 - 布局响应式：SettingsModal 现有宽度下 `ai-layout` 左栏缩到 200px，移动端（窄窗口）改上下布局。
@@ -310,7 +317,7 @@ Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 3
   - `enablePlugin(id)`：设置 enabled=true，若 order 不含 id 则 push 到末尾，并直接打开右侧栏该插件（用户点「安装并启用」后立即在右侧看到效果）。
   - `disablePlugin(id)`：enabled 删除，order 移除，若右侧正在显示则切换到下一个已启用插件或收起右侧面板。
   - `openPlugin(id)`：显式调用（命令面板或市场已启用卡片的「打开」）确保 enabled 并加入 order（若原本未启用则加入末尾），然后**打开右侧面板并关闭市场弹窗**（不再把插件塞进市场模态框内渲染）。
-  - 新导出：`pluginPanelOpen` ref、`activeRightPluginId` ref、`pluginPanelWidth`（默认 320，可持久化到 localStorage）、`openPluginPanel(id)`、`toggleRightPlugin(id)`（点当前已激活图标收起/展开面板）、`closePluginPanel`、`movePlugin(sourceId, targetId, position)`（更新 `settings.plugins.order`）、`enablePluginAt(id, targetId, position)`（拖入右侧条时按落点位置插入并启用）。
+  - 新导出：`pluginPanelOpen` ref、`activeRightPluginId` ref、`pluginPanelWidth`（默认 320，可持久化到 localStorage）、`openPluginPanel(id)`、`toggleRightPlugin(id)`（点当前已激活图标收起/展开面板）、`closePluginPanel`、`movePlugin(sourceId, targetId, position)`（基于 `reorderPluginIds` 更新 `settings.plugins.order`）。不实现跨模态框拖拽用的 `enablePluginAt`。
   - 删除旧的「在模态框内打开插件」分支，清理不用的 `activePluginId` 含义（`activePluginId` 改名为 `activeRightPluginId` 后检查所有引用并全部更新，不留兼容壳）。
 
 ### 6.2 UI `src/components/PluginDock.vue`
@@ -322,13 +329,13 @@ Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 3
   - 底部固定「插件市场」拼图图标按钮（即使 0 启用插件，活动栏也可显示，方便随时打开市场；窄屏可紧凑到 40px）。
 - **拖拽行为**：
   - 活动栏图标 `draggable="true"`：dragstart 写入 `dataTransfer.setData('application/x-opentypora-plugin-id', id)` 与 `text/plain`；dragover 计算鼠标在目标图标上半/下半决定 before/after 并显示插入指示线，dragover preventDefault 允许放置；drop 调 `movePlugin`。
-  - 从市场弹窗的 `.plugin-card` 拖拽：dragstart 设置同一 MIME 数据；活动栏图标或活动栏空白区 drop 时若插件未启用则调用 `enablePluginAt` 插入到对应位置（实现「从市场拖到右侧即启用并固定顺序」）。市场卡片上加一句轻提示「可拖到右侧栏快速固定」。
+  - 从市场启用插件进入右侧：在市场卡片点「安装并启用」即调用 `enablePlugin(id)`（追加到右侧顺序末尾）并关闭市场弹窗、展开右侧栏显示该插件，避免全屏模态遮罩导致跨窗口拖拽不可达。
   - 非拖拽替代（无障碍/触屏）：每个插件在右侧面板顶部 `⋯` 菜单（或右键）提供「上移一位 / 下移一位 / 停用插件」，按钮禁用边界状态正确。移动后图标顺序立即更新并持久化到 `settings.plugins.order`。
 - **右侧插件面板**（宽 `pluginPanelWidth`，左缘拖拽调宽 260–480px）：
   - 头部：插件图标 + 名称 + 版本小标签，右侧「在插件市场停用」（或从列表移除的 trash/close 按钮）、收起面板按钮。
   - 内容区：`<KeepAlive><component :is="activePluginComponent" /></KeepAlive>`（映射 id -> TodoPlugin/NovelPlugin/CalendarPlugin），切换 tab 不重置看小说的阅读位置或日历选中日期。
   - 响应式：宽屏（>=860px）作为 flex 项推挤布局；窄屏/移动端（<860px）右侧活动栏保留 40px，插件面板用 `position: fixed` 浮在编辑区右侧（宽 `min(320px, calc(100vw - 56px))`，z-index 高于编辑器但低于弹窗），避免把编辑器挤没。
-  - 监听 `settings.plugins.enabled` 变化确保 `activeRightPluginId` 始终有效或面板收起。另修复 `App.vue` 全局 `onKeydown` 通用快捷键 bug（当前未排除 input/textarea）：处理 Ctrl/Cmd 组合键前，若 target 匹配 `.xterm`、非 `.ProseMirror` 的 `input, textarea, select` 或非 ProseMirror `[contenteditable=true]` 则直接 return（ProseMirror 主编辑器快捷键正常，输入框与终端不误触编辑器保存/查找/关闭标签）；终端快捷键处理见 5.2 节。
+  - 监听 `settings.plugins.enabled` 变化确保 `activeRightPluginId` 始终有效或面板收起。通用快捷键早退顺序与 Ctrl+反引号规则统一以 5.2 节为准（输入框内按 Ctrl+F 不弹文档查找，终端内 Ctrl+W 不误关编辑器标签）。
 
 ### 6.3 市场弹窗精简（`PluginMarketModal.vue`）
 
@@ -346,27 +353,28 @@ Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 3
 4. 核心亮点（7 条短句，每条 ≤35 字）：所见即所得/源码模式、XMind 思维导图与 .xmind 支持、Mermaid 17 图与 KaTeX/批注、右侧可拖拽插件栏、VS Code 式 PTY 终端与多服务商 AI 配置、WebDAV/夸克/百度云同步与 36 主题、Tauri 2 轻量跨平台 MIT。
 5. 下载（简表：Windows / macOS / Linux 对应格式与 Releases 链接，未签名提示一句话；扩展链接到 `./wiki/Installation.md`，标明 v0.9.0 发布前以 Releases 已发布资产为准）。
 6. 从源码运行（4 行命令 + 前置环境一句话，指向 `./wiki/Installation.md` 和 `./wiki/Contributing.md`）。
-7. 文档导航小表（Markdown 与编辑指南、主题与外观、图片与导出、XMind、插件、AI 与终端、云同步、快捷键、常见问题）链接到 `./wiki/*.md`。
+链接到 `./wiki/*.md`（包含 Markdown-Guide 与 Mermaid-Guide 等全部核心专页）。
 8. License（MIT）+ 贡献入口（`plugins/CONTRIBUTING.md`、`./wiki/Contributing.md`）。
 - 删除 Star History 大图、100+ 条细节长 bullet、大段项目结构树（迁移到 Wiki）。
 
 ### 7.2 `wiki/` 扩充与修正（内容与 README 迁出细节一一对应）
 
-现有 11 个文件全部校对扩写，并新增 3 个页面；所有文件保持标准 Markdown 换行与表格格式，版本号不再把未发布的 0.9.0 文件写成已可下载（示例文件名统一用 `<version>` 或注明「以最新已发布 Release 资产名为准，当前公开正式版示例为 0.8.0」；终端/AI 新特性在 Wiki 标注「开发版 / v0.9.0 起」如适用，避免与 v0.8.0 混淆）：
+现有 11 个正文页（含 `Mermaid-Guide.md`）**全部保留并扩写**，另外新增 **2 个**页面（`Appearance-and-Themes.md`、`Export-and-Images.md`），合计 **13 个正文页**；`_Sidebar.md` 共 13 个正文页链接。项目结构树放入 `Contributing.md` 的「项目结构与模块职责」章节，不另建重复页。所有文件保持标准 Markdown 换行与表格格式，版本号不把未发布的 0.9.0 文件写成已可下载（示例用 `<version>` 或注明当前公开正式版示例为 0.8.0；新特性标注「开发版 / v0.9.0 起」）：
 
 - `Home.md`：项目简介、文档目录地图（含新增页）、官网/教程/插件市场/Releases 直达。
 - `Installation.md`：桌面端安装包（版本无关命名规则 + Windows WebView2 提示 + macOS Intel/Apple Silicon 说明与未签名打开方式 `xattr` 或右键打开）、IDEA 插件安装与 `OPENTYPORA_PATH`、浏览器扩展加载与功能边界、源码运行（Node/pnpm/Rust/WebView2/MSVC）、构建安装包（`pnpm tauri build`）与多平台 CI 说明。
 - `Markdown-Guide.md`：承接 README「写作与编辑」全部细节（表格列宽/合并拆分、KaTeX 行内/块级点击编辑、Mermaid 编辑快捷键与行号错误、代码高亮/语言标签/复制、脚注跳转、批注 CriticMarkup 与相对路径文件同步、`[toc]`、Front Matter、行内格式全集、智能标点/自动配对/Emoji 开关、多标签、文件类型、自动保存与草稿恢复、源码模式行号/换行/Tab/Ctrl+G、查找替换选项、快速打开/命令面板、右键菜单、斜杠命令、内置教程下拉搜索/一键插入、链接弹窗）。
+- `Mermaid-Guide.md`：保留并扩写原有专页（Mermaid 入门、弹窗源码编辑快捷键与错误行号、原生 17 种图类型含 swimlane 说明、**新增的缩放/拖拽平移/Ctrl+滚轮/全屏放大查看使用说明**、17 种图表语法示例与常见排错），加入 README 文档表与侧栏链接。
 - 新增 `Appearance-and-Themes.md`：承接「外观与专注」全部细节（36 套主题与搜索、跟随系统、字号/宽度、专注、打字机、窗口主题同步、自定义 CSS、只读/F11/缩放/多窗口、窄屏自适应）。
 - 新增 `Export-and-Images.md`：承接「文档与图片」（大纲/最近/工作区文件树、本地图片复制到 assets、粘贴拖拽与 assets 返回相对路径、双击灯箱、HTML/Word/Markdown/纯文本/PDF 导出全部选项与公式/Mermaid/脚注/目录渲染、分页优化、复制三种格式、状态栏与路径定位）。
 - `XMind-MindMap.md`：从 README XMind 小节扩充全部 .xmind 读写、多画布、7 种布局、主题/标记/备注/标签/链接/图片/附件/关系线/边界/摘要/模板/演示/专注、导出 SVG/PNG/PDF/Markdown、Markdown 互转、嵌入实时预览与插入 PNG。
-- `Plugins.md`：官方三插件详细功能、**右侧活动栏与右侧面板用法（启用即出现在右侧、拖动图标排序、从市场卡片拖入右侧固定、面板内直接使用不遮挡写作、上移/下移菜单）**、官网注册表与 PR+Manifest 贡献流程（与 `plugins/CONTRIBUTING.md` 一致并附 manifest 字段表）。
-- `AI-Config-and-Terminal.md`：全面重写为新版程序员工作流说明——AI 预设与自定义 OpenAI 兼容服务、wire_api responses/chat 区别、会话环境注入 vs 写入全局 CLI 配置（含备份位置、受管键清理规则、不覆盖 Codex 其他配置、配置损坏保护）、连接测试与 CLI 版本检测、环境变量预览与 PowerShell 转义；PTY 终端多标签、PowerShell/CMD/$SHELL 登录 shell、底部面板拖拽高度/最大化或恢复（若有）、Ctrl+`、Ctrl+Shift+C/V、WebLinks、默认 cwd 规则、多窗口隔离、会话关闭即 kill 进程。
+- `Plugins.md`：官方三插件详细功能、**右侧活动栏与右侧面板用法（启用即出现在右侧、拖动图标排序、面板内直接使用不遮挡写作、上移/下移菜单）**、官网注册表与 PR+Manifest 贡献流程（与 `plugins/CONTRIBUTING.md` 一致并附 manifest 字段表）。
+- `AI-Config-and-Terminal.md`：全面重写为新版程序员工作流说明——AI 预设与自定义 OpenAI 兼容服务、wire_api responses/chat 区别、会话环境注入 vs 写入全局 CLI 配置（含备份位置、受管键清理规则、不覆盖 Codex 其他配置、配置损坏保护）、连接测试与 CLI 版本检测、环境变量预览与 PowerShell 转义；PTY 终端多标签、PowerShell/CMD/$SHELL 登录 shell、底部面板拖拽高度/最大化/恢复、Ctrl+`、Ctrl+Shift+C/V、WebLinks、默认 cwd 规则、多窗口隔离、会话关闭即 kill 进程。
 - `Cloud-Sync.md`：承接 README 云同步细节（默认关闭、WebDAV 坚果云/Nextcloud/OwnCloud、夸克/百度官方客户端同步目录、双向增量 SHA-256、冲突副本、删除同步开关、`.xmind` 同步）。
 - `Shortcuts.md`：完整快捷键表（从 README 与代码 `App.vue` / `useCommands.ts` 核对真实键位，新增 `Ctrl+\`` 终端开关、终端内快捷键说明，纠正代码中不存在或已变的快捷键——先以代码为准核对）。
 - `FAQ.md`：保留已有问答并扩充未签名提示、云同步默认关闭、AI 写入失败排查（原配置损坏保护）、第三方 OpenAI 接口选 chat、终端找不到 claude（登录 shell/终端 PATH）等。
 - `Contributing.md`：承接 README「项目结构」树与模块职责说明、插件校验命令 `node scripts/validate-plugins.mjs`、提交前检查 `pnpm build`、`cargo test`、`node --test tests/*.test.ts`、Release 流程。
-- `_Sidebar.md`：按分组（入门 / 写作与外观 / 思维导图与扩展 / 开发者）更新全部 14 个页面链接。
+- `_Sidebar.md`：按分组（入门 / 写作与外观 / 思维导图与扩展 / 开发者）更新全部 **13 个正文页**链接。
 
 > 同步说明：GitHub 线上 Wiki 当前未初始化，本次只更新主仓库 `wiki/` 并在 README/官网链接到可访问的 `blob/main/wiki` 或 `tree/main/wiki`；如用户之后在 GitHub Settings 开启 Wiki，可直接把 `wiki/*.md` 推入 `.wiki.git`（届时再单独确认推送授权）。
 
@@ -389,6 +397,11 @@ Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 3
 - 源码目录：
   - `site/index.html`、`site/plugins.html`、`site/guides.html`：各自带正确 title、精简 meta description（去关键词堆砌）、og 标签、favicon `./assets/icon.png`、主题初始化内联脚本（防 FOUC），body 内 `<div id="app" data-page="home|plugins|guides"></div>` + `<script type="module" src="/main.ts"></script>`（单入口 `site/main.ts` 按 data-page 挂载 `HomePage` / `PluginsPage` / `GuidesPage`）。
   - `site/tsconfig.json`：target ES2020、module ESNext、moduleResolution bundler、strict true、noEmit true、skipLibCheck true、types ["vite/client"]，include `./**/*.ts` 与 `./**/*.vue`；`build:site` 先跑 `vue-tsc --noEmit -p site/tsconfig.json` 再跑 Vite 构建，根 tsconfig 与桌面 `vite.config.ts` 不动。
+- **Vite root 与静态资源路径定死规则（消除构建解析歧义）**：
+  - `vite.website.config.ts` 显式设 `root: fileURLToPath(new URL('./site', import.meta.url))`、`base: './'`、`publicDir: false`，`build.outDir` 用绝对路径指向仓库 `docs/`，`emptyOutDir: false`，`rollupOptions.input` 用三个绝对路径 `index/plugins/guides`（三个 HTML 直接位于 root `site/` 下，Vite 原样输出 `docs/index.html`、`docs/plugins.html`、`docs/guides.html`，不产生 `docs/site/...` 嵌套）。
+  - `site/*.html` 的 script 写 `<script type="module" src="/main.ts"></script>`（相对 Vite root `site/` 解析到 `site/main.ts`）。favicon **不写进静态 HTML link href**（避免 Vite HTML 插件把 `./assets/icon.png` 当源码资源去 `site/assets` 找文件报错），改在 `site/main.ts` 中 `document.createElement('link')` 设 `link.href = './assets/icon.png'` 插入 head（运行时相对页面 URL 解析正确）。
+  - `og:image` 用绝对地址 `https://dby321.github.io/openTypora/assets/screenshot-dark.jpg`（社交爬虫推荐绝对 URL）。
+  - **所有 Vue 模板中的图片/静态资源一律用 `:src` 动态字符串绑定**（如 `const ICON = './assets/icon.png'` + `<img :src="ICON">`，或数据数组字符串后 `:src="item.src"`），**禁止写静态字面量 `<img src="./assets/...">`**，否则 plugin-vue 会去 `site/assets/` 找文件打包报错。运行时浏览器按当前页面（`/openTypora/`）解析 `./assets/...` 正好命中 `docs/assets/`，无需复制图片。
   - `site/AppShell.vue`：包裹 `SiteHeader`、main 插槽、`SiteFooter` 与全站 `ShareWidget`（三页右下角都有悬浮分享）。AppShell 根节点不设 transform，保证 fixed 相对视口。
 - 主题状态 `site/composables/useSiteTheme.ts`：
   - 默认 dark，localStorage key 沿用 `opentypora-site-theme`；head 内联脚本优先读该 key（只接受 light/dark），无则设 dark。toggle 切换并保存；仅未手动选择过时才跟随系统。
@@ -431,7 +444,7 @@ Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 3
      - 右栏：打字中同步增量渲染当前源码（throttle ~80ms），预览平滑过渡。
    - **真实渲染替代假斜体**：基础 Markdown 用自包含纯 TS `site/utils/markdownDemo.ts`（零本地 import，Node 24 node --test 可直接 import 测试）：先 escape HTML，链接只许 http/https/mailto（rel noopener），图片只许 ./assets/ 与 https://（图片预设真显示 `./assets/screenshot-light.jpg`）；支持标题/粗斜删高亮上下标/代码块/列表任务/引用/表格/脚注与目录样式展示。
      - 公式项动态 `import('katex')`（检查类型，必要时补 @types/katex）真实渲染 KaTeX。
-     - Mermaid 流程图动态 `import('mermaid')`（securityLevel strict）渲染真实 SVG 并支持点「放大查看」（`ZoomLightbox.vue` 支持 SVG 缩放查看）。泳道图先 grep 确认是否软件自定义语法，若原生 mermaid 不支持则用软件真实渲染截图展示，不硬调报错。
+     - Mermaid 流程图与**泳道图**项：mermaid 13.0.0 原生支持 `swimlane` 关键字，统一动态 `import('mermaid')`（`securityLevel:'strict'`）渲染真实 SVG 并支持点「放大查看」（`ZoomLightbox.vue` 支持 SVG 缩放查看），渲染失败时显示正常错误提示。
      - XMind 嵌入项展示真实软件导图截图 + 放大按钮，替代假斜体。
    - 自由编辑模式：同高 textarea + 实时安全预览，可选模板与恢复示例；reduced-motion 直接显示全文。
 
@@ -471,7 +484,7 @@ Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 3
 - 先写失败测试再实现：
   - `tests/pluginOrder.test.ts`：过滤已停用/未知 id、保存顺序优先、新启用追加、拖拽 before/after 移动、市场拖入指定位置、不修改原数组、source===target 幂等。
   - `tests/aiEnv.test.ts`：claude/codex/openai 环境变量映射、空字段不写入、wireApi 默认规则、extraEnv 键校验；PowerShell 转义 `a$bc"d`e` 断言不被展开；Bash 单引号转义。
-  - `tests/demoMarkdown.test.ts`：把官网安全 Markdown 解析器写成兼容浏览器与 Node 的 UMD/全局或纯 JS 模块（Node 用 `.mjs` 最稳妥：放 `docs/demo-markdown.js` 为普通 script 挂 `window.TyporaDemoMarkdown` 并 `if (typeof module !== 'undefined') module.exports = ...` 使 Node `require` 可测，CommonJS 导出兼容简单可靠）：测标题/列表/表格/代码围栏 escape、链接协议白名单（拒绝 `javascript:alert(1)`）、`<script>` 与 `onerror` 只作为文本不生成标签。
+  - `tests/demoMarkdown.test.ts`：直接 `import { renderDemoMarkdown, tokenizeDemoMarkdown } from '../site/utils/markdownDemo.ts'`（与 Vue SFC 线上运行**同一个文件**，不另写 window/UMD 副本；该文件零本地 import、只用可擦除 TS 语法，Node 24 `node --test` 直接导入）：测标题/列表/表格/代码围栏 escape、链接协议白名单（拒绝 `javascript:alert(1)`）、`<script>` 与 `onerror` 只作为文本不生成标签、图片 src 白名单。
 - 确保测试文件只用可擦除 TS 语法（type/interface/import type，不用 enum、不用 constructor 参数属性），Node 24 `node --test` 直接运行。
 
 ### 9.2 Rust 测试（`cd src-tauri && cargo test`）
@@ -515,13 +528,13 @@ Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 3
 
 ## 10. 执行顺序建议（交给 writing-plans 细化）
 
-1. 安装前端 xterm 依赖（按需补 @types/katex）与 Rust portable-pty/toml_edit 依赖，确认 lock 与构建通过；先检查 swimlane 是软件自定义语法还是原生 mermaid 语法，据此决定官网泳道图演示用真实渲染还是真实软件截图。
+1. 安装前端 xterm 依赖（按需补 @types/katex）与 Rust portable-pty/toml_edit 依赖，确认 lock 与构建通过。已核实 mermaid **13.0.0** 原生支持 `swimlane` 关键字（registry pattern `/^\s*swimlane/` 映射 flowchart + swimlane layout），官网与软件内泳道图均可直接 `mermaid.render` 真渲染。
 2. 先写纯函数与 Rust 失败测试 + 编辑器竞态复现脚本（红），再依次做：
    a. 编辑器卡顿与保存/文件打开/dirty/原子写修复 -> 跑绿基准与回归脚本。
    b. Rust PTY 模块 + 前端 xterm 底部终端面板 + 全局快捷键隔离 -> Rust PTY 测试与（可行时）WebView2 联调。
    c. AI 配置安全合并、状态读取、连接测试、CLI 检测、预设与前端面板重做。
    d. 右侧插件活动栏/面板、拖拽重排、市场弹窗精简与 KeepAlive。
    e. 用更新后的桌面应用浏览器模式重新截取官网与 README 共用的新界面截图。
-3. 扩充仓库 `wiki/`、精简 README、修正文档链接；重做官网 4 页 HTML/CSS/JS。
+3. 扩充仓库 `wiki/`（13 个正文页 + `_Sidebar.md`）、精简 README、修正文档链接；用 Vue 3 SFC 实现 3 个页面（首页/插件市场/教程中心）及共享组件并构建到 `docs/`。
 4. 跑完整测试矩阵（`pnpm build`、`cargo test`、`node --test`、插件注册表校验、浏览器响应式/交互/性能脚本）并逐张检查截图。
 5. 网站源码在 `site/` 与构建配置，产物在 docs/，不改桌面根 vite.config.ts；执行完成后不主动 commit 业务代码或 push（除非用户另行要求；设计文档按 brainstorming 流程单独 path 提交）。
