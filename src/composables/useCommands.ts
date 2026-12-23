@@ -37,6 +37,8 @@ import {
 import { showAnnotationsPanel, startAddAnnotation } from './useAnnotations'
 import { insertXmindFileEmbed, insertXmindImage } from './useXmindEmbed'
 import { openTutorial } from './useTutorial'
+import { openPlugin, openPluginMarket } from './usePlugins'
+import { openTerminal } from './useTerminal'
 
 export function goToLine() {
   if (!sourceMode.value) {
@@ -116,6 +118,48 @@ export const commandItems: CommandItem[] = [
     title: '打开思维导图编辑器',
     keywords: 'mindmap editor 导图',
     run: () => showMindmapEditor(),
+  },
+  {
+    id: 'plugin-market',
+    icon: 'puzzle',
+    title: '打开插件市场',
+    keywords: 'plugin market todo novel calendar 插件 市场 待办 小说 日历',
+    run: () => openPluginMarket(),
+  },
+  {
+    id: 'plugin-todo',
+    icon: 'checklist',
+    title: '打开插件：TODO 清单',
+    keywords: 'plugin todo 待办 任务 清单',
+    run: () => openPlugin('todo'),
+  },
+  {
+    id: 'plugin-novel',
+    icon: 'book-open',
+    title: '打开插件：看小说',
+    keywords: 'plugin novel reader 小说 阅读',
+    run: () => openPlugin('novel'),
+  },
+  {
+    id: 'plugin-calendar',
+    icon: 'calendar',
+    title: '打开插件：日历',
+    keywords: 'plugin calendar 日历 日程',
+    run: () => openPlugin('calendar'),
+  },
+  {
+    id: 'ai-config',
+    icon: 'key',
+    title: '打开 AI 配置（Claude Code / Codex）',
+    keywords: 'ai key api claude codex openai cc switch 配置 模型',
+    run: () => openSettings('ai'),
+  },
+  {
+    id: 'terminal',
+    icon: 'terminal',
+    title: '打开终端（运行 CLI 命令）',
+    keywords: 'terminal shell cli command 终端 命令行',
+    run: () => openTerminal(),
   },
   {
     id: 'tutorial-markdown',

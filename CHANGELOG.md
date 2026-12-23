@@ -4,6 +4,35 @@
 
 > 说明：v0.2.0 与 v0.4.0 曾创建内部标签但未在 GitHub Releases 正式发布，其改动已分别并入 v0.3.0 与 v0.5.0。
 
+## [Unreleased]
+
+### 修复：Mermaid 编辑模式无法编辑
+
+- 将 Mermaid 源码编辑改为独立的主题化弹窗编辑器，脱离 ProseMirror 编辑器 DOM，彻底避免焦点被抢占、按键被拦截导致无法输入的问题
+- 弹窗内支持实时预览、Tab / Shift+Tab 缩进、Ctrl+Enter 完成、Esc 取消、Ctrl+S 先提交再保存；语法错误会实时显示具体行号与原因
+
+### 改进：内置教程与下拉搜索
+
+- Mermaid 教程由 9 个扩充到 17 个图表示例：新增**泳道图（swimlane）**、Git 分支图、时间线、象限图、桑基图、XY 图表、思维导图与看板等
+- 教程搜索升级为可下拉搜索联想：按标题匹配度排序、展示 Markdown / Mermaid 分页来源，点击或回车可直接切换分页、滚动定位并高亮对应示例卡片
+
+### 新增：代码块语言标签与主题化链接弹窗
+
+- 代码块改为带顶部语言栏的 NodeView，在左上角显示当前语法名称（JavaScript、Python、纯文本等），编辑与切换语言后实时更新
+- 插入超链接改用与软件主题一致的弹窗，支持链接文字与地址编辑、自动补全 https:// / mailto:、编辑已有链接与移除链接
+
+### 新增：插件市场与官方插件
+
+- 应用内新增「插件市场」，支持搜索、分类下拉筛选、安装并启用 / 停用 / 打开插件，插件状态持久化到本机设置
+- 内置 TODO 清单、看小说（TXT 章节识别、目录切换、字号与进度记忆）、日历（月视图与日程备注）三个官方插件
+- 官网新增插件市场页面 `docs/plugins.html`，动态读取 `docs/plugins/registry.json` 并支持搜索与分类下拉筛选
+- 确定插件贡献方式为 GitHub Pull Request + JSON Manifest 注册表：提供 `plugins/CONTRIBUTING.md`、`plugins/template/plugin.json` 与 `scripts/validate-plugins.mjs` 校验脚本
+
+### 新增：AI 配置与内置终端
+
+- 设置新增「AI 与终端」分页，提供类似 CC Switch 的 AI 服务配置管理：支持 Claude Code、Codex CLI 与 OpenAI 兼容配置，环境变量预览 / 复制，以及一键写入本机 CLI 配置文件（写入前备份）
+- 新增内置终端面板：可在软件内运行 CLI 命令，自动注入当前 AI 配置的环境变量；支持工作目录选择与 `cd`、命令历史、快捷命令、复制输出与清屏
+
 ## [0.8.0] - 2026-12-23
 
 ### 修复：Mermaid 图表编辑

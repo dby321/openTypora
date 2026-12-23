@@ -82,6 +82,10 @@ const ICONS: Record<string, string> = {
   'select-all': '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="4 3"/><path d="m8 12 2.5 2.5L16 9.5"/>',
   'clear-format': '<path d="m7 21-4-4L15 5a2.8 2.8 0 0 1 4 4L7 21z"/><path d="m11 9 4 4"/><path d="M5 21h14"/>',
   'book-open': '<path d="M12 6C10 4.2 7 3.7 3 4.2v13.9c4-.5 7 0 9 1.8 2-1.8 5-2.3 9-1.8V4.2C17 3.7 14 4.2 12 6z"/><path d="M12 6v13.9"/>',
+  puzzle: '<path d="M9 4a2 2 0 0 1 4 0v1h3a1 1 0 0 1 1 1v3h1a2 2 0 1 1 0 4h-1v3a1 1 0 0 1-1 1h-3v1a2 2 0 1 1-4 0v-1H6a1 1 0 0 1-1-1v-3H4a2 2 0 1 1 0-4h1V6a1 1 0 0 1 1-1h3z"/>',
+  terminal: '<rect x="2.5" y="3.5" width="19" height="17" rx="2.5"/><path d="m6 8 3 3-3 3M12 15h6"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 4l4 4M14 6l2 2"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10h18"/>',
 }
 
 withDefaults(

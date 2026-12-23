@@ -43,9 +43,12 @@ import UpdateDialog from './components/UpdateDialog.vue'
 import ToastHost from './components/ToastHost.vue'
 import MathDialog from './components/MathDialog.vue'
 import AnnotationDialog from './components/AnnotationDialog.vue'
+import LinkDialog from './components/LinkDialog.vue'
 import ContextMenu from './components/ContextMenu.vue'
 import SlashMenu from './components/SlashMenu.vue'
 import TutorialModal from './components/TutorialModal.vue'
+import PluginMarketModal from './components/PluginMarketModal.vue'
+import TerminalPanel from './components/TerminalPanel.vue'
 import ImageLightbox from './components/ImageLightbox.vue'
 import MindMapEditor from './components/mindmap/MindMapEditor.vue'
 import { mindmapOpen } from './composables/useMindmap'
@@ -274,11 +277,14 @@ onUnmounted(() => {
       <UpdateDialog />
       <MathDialog />
       <AnnotationDialog />
+      <LinkDialog />
       <ContextMenu />
       <SlashMenu />
       <TutorialModal />
       <ImageLightbox />
     </template>
+    <PluginMarketModal />
+    <TerminalPanel />
     <ToastHost />
   </div>
 </template>

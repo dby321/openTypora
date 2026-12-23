@@ -28,6 +28,10 @@ import { showMindmapEditor } from '../composables/useMindmap'
 import { startAddAnnotation } from '../composables/useAnnotations'
 import { insertXmindFileEmbed, insertXmindImage } from '../composables/useXmindEmbed'
 import { openTutorial } from '../composables/useTutorial'
+import { openLinkDialog } from '../composables/useLinkDialog'
+import { openPluginMarket } from '../composables/usePlugins'
+import { openTerminal } from '../composables/useTerminal'
+import { CODE_LANGUAGES } from '../utils/codeLanguages'
 import { openSettings, settings } from '../composables/useSettings'
 import { showToast } from '../composables/useToast'
 import { useEditorStore } from '../stores/editor'
@@ -37,28 +41,6 @@ const IMAGE_FILTERS = [
   { name: '图片', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'] },
 ]
 
-const CODE_LANGUAGES: Array<{ value: string; label: string }> = [
-  { value: 'plaintext', label: '纯文本' },
-  { value: 'javascript', label: 'JavaScript' },
-  { value: 'typescript', label: 'TypeScript' },
-  { value: 'html', label: 'HTML' },
-  { value: 'css', label: 'CSS' },
-  { value: 'json', label: 'JSON' },
-  { value: 'python', label: 'Python' },
-  { value: 'bash', label: 'Bash' },
-  { value: 'shell', label: 'Shell' },
-  { value: 'sql', label: 'SQL' },
-  { value: 'java', label: 'Java' },
-  { value: 'c', label: 'C' },
-  { value: 'cpp', label: 'C++' },
-  { value: 'csharp', label: 'C#' },
-  { value: 'go', label: 'Go' },
-  { value: 'rust', label: 'Rust' },
-  { value: 'yaml', label: 'YAML' },
-  { value: 'markdown', label: 'Markdown' },
-  { value: 'xml', label: 'XML' },
-  { value: 'diff', label: 'Diff' },
-]
 
 const tick = ref(0)
 let bound: ((...args: unknown[]) => void) | null = null
@@ -104,20 +86,7 @@ function run(action: (editor: NonNullable<typeof editorRef.value>) => void) {
 }
 
 function setLink() {
-  const editor = editorRef.value
-  if (!editor) return
-  if (settings.readOnly) {
-    showToast('当前为只读模式', 'info')
-    return
-  }
-  const previous = editor.getAttributes('link').href as string | undefined
-  const href = window.prompt('输入链接地址', previous ?? 'https://')
-  if (href === null) return
-  if (href.trim() === '') {
-    editor.chain().focus().extendMarkRange('link').unsetLink().run()
-  } else {
-    editor.chain().focus().extendMarkRange('link').setLink({ href: href.trim() }).run()
-  }
+  openLinkDialog()
   tick.value++
 }
 
@@ -613,6 +582,27 @@ function openPdfSettings() {
         @click="openTutorial('markdown')"
       >
         <AppIcon name="book-open" :size="16" />
+      </button>
+      <button
+        class="icon-btn"
+        title="插件市场（TODO / 看小说 / 日历）"
+        @click="openPluginMarket"
+      >
+        <AppIcon name="puzzle" :size="16" />
+      </button>
+      <button
+        class="icon-btn"
+        title="AI 配置（Claude Code / Codex，类似 CC Switch）"
+        @click="openSettings('ai')"
+      >
+        <AppIcon name="key" :size="16" />
+      </button>
+      <button
+        class="icon-btn"
+        title="终端（运行 CLI 命令）"
+        @click="openTerminal"
+      >
+        <AppIcon name="terminal" :size="16" />
       </button>
       <button
         class="icon-btn"

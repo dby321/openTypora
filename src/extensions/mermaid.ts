@@ -2,8 +2,12 @@ import { Node, mergeAttributes } from '@tiptap/core'
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import MermaidView from '../components/MermaidView.vue'
+import CodeBlockView from '../components/CodeBlockView.vue'
 
 export const CodeBlockWithMermaid = CodeBlockLowlight.extend({
+  addNodeView() {
+    return VueNodeViewRenderer(CodeBlockView)
+  },
   parseMarkdown(token, helpers) {
     if ((token.lang || '').toLowerCase() === 'mermaid') {
       return helpers.createNode('mermaidBlock', { code: token.text || '' })

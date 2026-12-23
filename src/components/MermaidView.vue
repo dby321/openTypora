@@ -4,6 +4,7 @@ import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import { isDark } from '../composables/useTheme'
 import { settings } from '../composables/useSettings'
 import { renderMermaidDiagram } from '../utils/mermaid'
+import AppIcon from './AppIcon.vue'
 
 const props = defineProps(nodeViewProps)
 const code = computed(() => String(props.node.attrs.code ?? ''))
@@ -12,7 +13,12 @@ const draft = ref('')
 const svg = ref('')
 const error = ref('')
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const previewSvg = ref('')
+const previewError = ref('')
+const previewLoading = ref(false)
 let renderToken = 0
+let previewToken = 0
+let previewTimer: number | null = null
 
 async function renderDiagram() {
   const token = ++renderToken
@@ -34,20 +40,67 @@ async function renderDiagram() {
   }
 }
 
+async function updatePreview() {
+  const token = ++previewToken
+  const source = draft.value.trim()
+  if (!source) {
+    previewSvg.value = ''
+    previewError.value = ''
+    previewLoading.value = false
+    return
+  }
+  previewLoading.value = true
+  try {
+    const rendered = await renderMermaidDiagram(source, isDark.value, 'opentypora-mermaid-edit')
+    if (token !== previewToken) return
+    previewSvg.value = rendered
+    previewError.value = ''
+  } catch (err) {
+    if (token !== previewToken) return
+    previewSvg.value = ''
+    previewError.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    if (token === previewToken) previewLoading.value = false
+  }
+}
+
+function schedulePreview() {
+  if (previewTimer !== null) window.clearTimeout(previewTimer)
+  previewTimer = window.setTimeout(() => {
+    previewTimer = null
+    void updatePreview()
+  }, 260)
+}
+
+function clearPreviewTimer() {
+  if (previewTimer !== null) {
+    window.clearTimeout(previewTimer)
+    previewTimer = null
+  }
+}
+
 function startEdit() {
   if (settings.readOnly) return
   draft.value = code.value
   editing.value = true
+  previewSvg.value = ''
+  previewError.value = ''
+  void updatePreview()
   nextTick(() => textareaRef.value?.focus())
 }
 
 function cancel() {
+  if (!editing.value) return
+  clearPreviewTimer()
+  previewToken++
   editing.value = false
   void renderDiagram()
 }
 
 function commit() {
   if (!editing.value) return
+  clearPreviewTimer()
+  previewToken++
   const value = draft.value
   editing.value = false
   if (value !== code.value) props.updateAttributes({ code: value })
@@ -102,12 +155,9 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-function onBlur(event: FocusEvent) {
-  if (!editing.value) return
-  const next = event.relatedTarget as Node | null
-  const root = textareaRef.value?.closest('.mermaid-node')
-  if (next && root?.contains(next)) return
-  commit()
+function onInput(event: Event) {
+  draft.value = (event.target as HTMLTextAreaElement).value
+  schedulePreview()
 }
 
 watch(code, () => {
@@ -116,6 +166,10 @@ watch(code, () => {
 
 watch(isDark, () => {
   if (!editing.value) void renderDiagram()
+  else {
+    clearPreviewTimer()
+    void updatePreview()
+  }
 })
 
 onMounted(() => {
@@ -125,6 +179,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   renderToken++
+  previewToken++
+  clearPreviewTimer()
 })
 </script>
 
@@ -132,30 +188,8 @@ onBeforeUnmount(() => {
   <NodeViewWrapper class="mermaid-node" contenteditable="false">
     <div class="mermaid-header">
       <span class="diagram-label">Mermaid 图表</span>
-      <span v-if="editing" class="mermaid-edit-hint">
-        Tab 缩进 · Ctrl+Enter 完成 · Esc 取消
-      </span>
       <div class="flex items-center gap-1.5">
         <button
-          v-if="editing"
-          type="button"
-          class="mini-btn"
-          @mousedown.prevent.stop
-          @click.stop="cancel"
-        >
-          取消
-        </button>
-        <button
-          v-if="editing"
-          type="button"
-          class="mini-btn mini-btn-primary"
-          @mousedown.prevent.stop
-          @click.stop="commit"
-        >
-          完成
-        </button>
-        <button
-          v-else
           type="button"
           class="mini-btn"
           title="编辑 Mermaid 源码"
@@ -166,24 +200,197 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
-    <textarea
-      v-if="editing"
-      ref="textareaRef"
-      class="mermaid-editor"
-      :value="draft"
-      rows="8"
-      spellcheck="false"
-      @input="draft = ($event.target as HTMLTextAreaElement).value"
-      @keydown="onKeydown"
-      @blur="onBlur"
-    ></textarea>
-    <div v-else class="mermaid-output" @dblclick="startEdit">
+    <div class="mermaid-output" @dblclick="startEdit">
       <div v-if="error" class="mermaid-error">
         <strong>Mermaid 语法错误：</strong>
         <pre>{{ error }}</pre>
       </div>
       <div v-else-if="svg" v-html="svg"></div>
-      <div v-else class="mermaid-empty">空图表，点击「编辑源码」输入 Mermaid 代码</div>
+      <div v-else class="mermaid-empty">空图表，双击或点击「编辑源码」输入 Mermaid 代码</div>
     </div>
+
+    <Teleport to="body">
+      <div v-if="editing" class="modal-overlay" @mousedown.stop @click.stop>
+        <div class="modal-panel mermaid-edit-panel" role="dialog" aria-modal="true">
+          <div class="mermaid-edit-head">
+            <div class="flex items-center gap-2.5">
+              <span class="mermaid-edit-icon">
+                <AppIcon name="diagram" :size="17" />
+              </span>
+              <div>
+                <h3 class="text-sm font-semibold text-foreground">编辑 Mermaid 源码</h3>
+                <p class="text-[11px] text-muted">在弹窗中编辑，避免编辑器抢占焦点 · 右侧实时预览</p>
+              </div>
+            </div>
+            <button type="button" class="icon-btn" title="取消编辑 (Esc)" @click="cancel">
+              <AppIcon name="x" :size="15" />
+            </button>
+          </div>
+          <div class="mermaid-edit-body">
+            <div class="mermaid-edit-col">
+              <label class="mermaid-edit-label" for="mermaid-edit-textarea">Mermaid 源码</label>
+              <textarea
+                id="mermaid-edit-textarea"
+                ref="textareaRef"
+                class="mermaid-edit-textarea"
+                :value="draft"
+                spellcheck="false"
+                placeholder="例如：&#10;flowchart TD&#10;  A[开始] --> B[结束]"
+                @input="onInput"
+                @keydown="onKeydown"
+              ></textarea>
+              <p class="mermaid-edit-hint">Tab 缩进 · Shift+Tab 取消缩进 · Ctrl+Enter 完成 · Esc 取消</p>
+            </div>
+            <div class="mermaid-edit-col">
+              <label class="mermaid-edit-label">实时预览</label>
+              <div class="mermaid-edit-preview">
+                <div v-if="previewLoading && !previewSvg" class="mermaid-edit-preview-status">
+                  正在渲染预览…
+                </div>
+                <div v-else-if="previewError" class="mermaid-edit-preview-error">
+                  <strong>语法错误：</strong>{{ previewError }}
+                </div>
+                <div
+                  v-else-if="previewSvg"
+                  class="mermaid-edit-preview-svg"
+                  v-html="previewSvg"
+                ></div>
+                <div v-else class="mermaid-edit-preview-status">输入 Mermaid 代码后显示实时预览</div>
+              </div>
+            </div>
+          </div>
+          <div class="mermaid-edit-foot">
+            <button type="button" class="btn-base" @click="cancel">取消</button>
+            <button type="button" class="btn-base btn-primary" @click="commit">完成</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </NodeViewWrapper>
 </template>
+
+<style scoped>
+.mermaid-edit-panel {
+  max-width: 920px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+.mermaid-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.mermaid-edit-icon {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.mermaid-edit-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 14px;
+  padding: 14px 16px;
+  overflow: auto;
+  min-height: 0;
+}
+.mermaid-edit-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 6px;
+}
+.mermaid-edit-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.mermaid-edit-textarea {
+  flex: 1;
+  min-height: 320px;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--foreground);
+  padding: 10px 12px;
+  outline: none;
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  tab-size: 2;
+}
+.mermaid-edit-textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-ring);
+}
+.mermaid-edit-hint {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.mermaid-edit-preview {
+  flex: 1;
+  min-height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.mermaid-edit-preview-svg {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.mermaid-edit-preview-svg :deep(svg) {
+  max-width: 100%;
+  height: auto;
+}
+.mermaid-edit-preview-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+.mermaid-edit-preview-error {
+  width: 100%;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #b91c1c;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+:global(.dark) .mermaid-edit-preview-error {
+  color: #fca5a5;
+}
+.mermaid-edit-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+@media (max-width: 720px) {
+  .mermaid-edit-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mermaid-edit-textarea,
+  .mermaid-edit-preview {
+    min-height: 200px;
+  }
+}
+</style>

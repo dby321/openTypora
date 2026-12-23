@@ -37,6 +37,7 @@ import { showToast } from '../composables/useToast'
 import { APP_VERSION, GITHUB_URL, PROJECT_URL } from '../constants'
 import AppIcon from './AppIcon.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
+import AiConfigPanel from './AiConfigPanel.vue'
 
 const ISSUES_URL = GITHUB_URL + '/issues'
 
@@ -45,6 +46,7 @@ const tabs: { id: SettingsTab; label: string; icon: string }[] = [
   { id: 'editor', label: '编辑器', icon: 'type' },
   { id: 'pdf', label: '导出 PDF', icon: 'layout' },
   { id: 'sync', label: '云同步', icon: 'cloud' },
+  { id: 'ai', label: 'AI 与终端', icon: 'key' },
   { id: 'about', label: '更新与关于', icon: 'sparkles' },
 ]
 
@@ -599,6 +601,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 导出为 PDF / 打印…
               </button>
             </div>
+          </section>
+
+          <!-- AI 配置 -->
+          <section v-else-if="settingsTab === 'ai'">
+            <AiConfigPanel />
           </section>
 
           <!-- 云同步 -->

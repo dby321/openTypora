@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-23",
+  "contribution": {
+    "method": "github-pull-request",
+    "registryPath": "docs/plugins/registry.json",
+    "guide": "plugins/CONTRIBUTING.md",
+    "summary": "通过 GitHub Pull Request 提交插件源码与 JSON Manifest，由维护者审核后合并到插件注册表，官网与内置插件市场同步展示。"
+  },
+  "plugins": [
+    {
+      "id": "todo",
+      "name": "TODO 清单",
+      "version": "1.0.0",
+      "author": "openTypora 官方",
+      "category": "效率",
+      "tags": [
+        "todo",
+        "待办",
+        "任务",
+        "清单",
+        "效率"
+      ],
+      "icon": "checklist",
+      "summary": "记录待办事项、标记完成状态，并一键将清单插入当前文档。",
+      "description": "适合写作前的任务整理与日常待办。支持筛选全部 / 未完成 / 已完成，清除已完成事项，也可以把清单生成为 Markdown 任务列表插入当前文档。数据仅保存在本机 localStorage。",
+      "features": [
+        "添加、完成与删除待办",
+        "按状态筛选与清除已完成",
+        "一键插入 Markdown 任务列表"
+      ],
+      "builtin": true,
+      "status": "available",
+      "permissions": [
+        "localStorage"
+      ],
+      "install": "在软件内打开「插件市场」搜索 TODO 并点击「安装并启用」",
+      "updated": "2026-12-23"
+    },
+    {
+      "id": "novel",
+      "name": "看小说",
+      "version": "1.0.0",
+      "author": "openTypora 官方",
+      "category": "阅读",
+      "tags": [
+        "小说",
+        "阅读",
+        "txt",
+        "阅读器",
+        "章节"
+      ],
+      "icon": "book-open",
+      "summary": "在 openTypora 内阅读本地 TXT 小说，自动识别章节并记忆阅读进度。",
+      "description": "选择本地 TXT 文件后自动解析“第 X 章”等章节标题，支持章节目录下拉切换、上一章 / 下一章、字号调节与阅读进度记忆。还内置示例小说方便快速体验。",
+      "features": [
+        "自动识别 TXT 章节",
+        "章节目录与上下章切换",
+        "字号调节与进度记忆",
+        "示例小说"
+      ],
+      "builtin": true,
+      "status": "available",
+      "permissions": [
+        "file-read",
+        "localStorage"
+      ],
+      "install": "在软件内打开「插件市场」搜索 看小说 并点击「安装并启用」",
+      "updated": "2026-12-23"
+    },
+    {
+      "id": "calendar",
+      "name": "日历",
+      "version": "1.0.0",
+      "author": "openTypora 官方",
+      "category": "生活",
+      "tags": [
+        "日历",
+        "日程",
+        "计划",
+        "事件",
+        "calendar"
+      ],
+      "icon": "calendar",
+      "summary": "月视图日历与按日期记录的日程备注，帮助你规划写作与生活。",
+      "description": "提供月视图日历，支持上个月 / 下个月 / 回到今天，点击日期查看并添加当天日程，日程以圆点标记在日历上。所有日程保存在本机 localStorage。",
+      "features": [
+        "月视图日历与今天高亮",
+        "按日期添加 / 删除日程",
+        "有日程的日期圆点标记",
+        "本地持久化存储"
+      ],
+      "builtin": true,
+      "status": "available",
+      "permissions": [
+        "localStorage"
+      ],
+      "install": "在软件内打开「插件市场」搜索 日历 并点击「安装并启用」",
+      "updated": "2026-12-23"
+    }
+  ]
+}

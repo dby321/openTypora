@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { editorRef, sourceMode } from '../composables/useEditor'
 import { settings } from '../composables/useSettings'
 import { isDark } from '../composables/useTheme'
@@ -26,8 +26,118 @@ interface PreviewState {
 }
 
 const query = ref('')
+const searchOpen = ref(false)
+const suggestionIndex = ref(0)
+const highlightedId = ref('')
+const searchWrapRef = ref<HTMLElement | null>(null)
 const previews = reactive<Record<string, PreviewState>>({})
 let previewToken = 0
+
+interface SuggestionItem {
+  key: string
+  tab: 'markdown' | 'mermaid'
+  sectionTitle: string
+  exampleId: string
+  title: string
+  description: string
+  code: string
+}
+
+const allExamples = computed<SuggestionItem[]>(() => [
+  ...MARKDOWN_SECTIONS.flatMap((section) =>
+    section.examples.map((example) => ({
+      key: 'md-' + example.id,
+      tab: 'markdown' as const,
+      sectionTitle: section.title,
+      exampleId: example.id,
+      title: example.title,
+      description: example.description,
+      code: example.code,
+    })),
+  ),
+  ...MERMAID_SECTIONS.flatMap((section) =>
+    section.examples.map((example) => ({
+      key: 'mm-' + example.id,
+      tab: 'mermaid' as const,
+      sectionTitle: section.title,
+      exampleId: example.id,
+      title: example.title,
+      description: example.description,
+      code: example.code,
+    })),
+  ),
+])
+
+const suggestions = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (!q) return allExamples.value.slice(0, 12)
+  const scored = allExamples.value
+    .map((item) => {
+      const title = item.title.toLowerCase()
+      let score = 0
+      if (title === q) score = 100
+      else if (title.startsWith(q)) score = 80
+      else if (title.includes(q)) score = 60
+      else {
+        const rest = `${item.description} ${item.sectionTitle} ${item.code}`.toLowerCase()
+        if (rest.includes(q)) score = 20
+      }
+      return { item, score }
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+  return scored.slice(0, 12).map((entry) => entry.item)
+})
+
+function openSearch() {
+  searchOpen.value = true
+  suggestionIndex.value = 0
+}
+
+function selectSuggestion(item: SuggestionItem) {
+  searchOpen.value = false
+  query.value = ''
+  highlightedId.value = item.exampleId
+  if (tutorialTab.value !== item.tab) tutorialTab.value = item.tab
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      const target = document.querySelector(`[data-example-id="${item.exampleId}"]`)
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
+  })
+}
+
+function onSearchKeydown(event: KeyboardEvent) {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (!searchOpen.value) searchOpen.value = true
+    event.preventDefault()
+    const count = suggestions.value.length
+    if (count === 0) return
+    suggestionIndex.value =
+      (suggestionIndex.value + (event.key === 'ArrowDown' ? 1 : -1) + count) % count
+    return
+  }
+  if (event.key === 'Enter') {
+    if (searchOpen.value && suggestions.value[suggestionIndex.value]) {
+      event.preventDefault()
+      selectSuggestion(suggestions.value[suggestionIndex.value])
+    }
+    return
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    if (searchOpen.value) searchOpen.value = false
+    else closeTutorial()
+  }
+}
+
+function onDocumentMouseDown(event: MouseEvent) {
+  if (!searchOpen.value) return
+  const target = event.target as Node | null
+  if (target && searchWrapRef.value?.contains(target)) return
+  searchOpen.value = false
+}
 
 const sections = computed(() =>
   tutorialTab.value === 'mermaid' ? MERMAID_SECTIONS : MARKDOWN_SECTIONS,
@@ -73,8 +183,12 @@ async function renderPreviews() {
 }
 
 watch(tutorialOpen, (open) => {
-  if (open) query.value = ''
-  else previewToken++
+  if (open) {
+    query.value = ''
+    searchOpen.value = false
+    highlightedId.value = ''
+    suggestionIndex.value = 0
+  } else previewToken++
 })
 
 watch([tutorialOpen, tutorialTab, isDark], ([open, tab]) => {
@@ -135,10 +249,14 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  document.addEventListener('mousedown', onDocumentMouseDown, true)
+})
 onBeforeUnmount(() => {
   previewToken++
   window.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('mousedown', onDocumentMouseDown, true)
 })
 </script>
 
@@ -180,15 +298,56 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <div class="flex items-center gap-2">
-          <div class="tutorial-search">
-            <AppIcon name="search" :size="13" />
-            <input
-              v-model="query"
-              type="text"
-              placeholder="搜索语法或关键词"
-              aria-label="搜索教程内容"
-              spellcheck="false"
-            />
+          <div ref="searchWrapRef" class="tutorial-search-wrap">
+            <div class="tutorial-search">
+              <AppIcon name="search" :size="13" />
+              <input
+                v-model="query"
+                type="text"
+                placeholder="搜索教程，如：泳道图"
+                aria-label="搜索教程内容"
+                spellcheck="false"
+                @focus="openSearch"
+                @input="openSearch"
+                @keydown="onSearchKeydown"
+              />
+              <button
+                type="button"
+                class="tutorial-search-toggle"
+                title="展开搜索下拉列表"
+                @click="searchOpen = !searchOpen"
+              >
+                <AppIcon name="chevron-down" :size="13" />
+              </button>
+            </div>
+            <div v-if="searchOpen" class="tutorial-search-dropdown">
+              <div v-if="suggestions.length === 0" class="tutorial-search-empty">
+                没有找到匹配的教程，试试搜索「泳道图」「表格」「公式」等关键词
+              </div>
+              <template v-else>
+                <div class="tutorial-search-group">
+                  {{ query.trim() ? `找到 ${suggestions.length} 个结果` : '推荐教程' }}
+                </div>
+                <button
+                  v-for="(item, index) in suggestions"
+                  :key="item.key"
+                  type="button"
+                  class="tutorial-search-item"
+                  :class="{ 'tutorial-search-item-active': index === suggestionIndex }"
+                  @mouseenter="suggestionIndex = index"
+                  @mousedown.prevent
+                  @click="selectSuggestion(item)"
+                >
+                  <span class="tutorial-search-badge" :class="'tutorial-search-badge-' + item.tab">
+                    {{ item.tab === 'mermaid' ? 'Mermaid' : 'Markdown' }}
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="tutorial-search-title">{{ item.title }}</span>
+                    <span class="tutorial-search-sub">{{ item.sectionTitle }} · {{ item.description }}</span>
+                  </span>
+                </button>
+              </template>
+            </div>
           </div>
           <button class="icon-btn" title="关闭教程 (Esc)" @click="closeTutorial">
             <AppIcon name="x" :size="16" />
@@ -218,7 +377,13 @@ onBeforeUnmount(() => {
             <p v-if="section.intro">{{ section.intro }}</p>
           </div>
           <div class="tutorial-grid">
-            <article v-for="example in section.examples" :key="example.id" class="tutorial-card">
+            <article
+              v-for="example in section.examples"
+              :key="example.id"
+              class="tutorial-card"
+              :class="{ 'tutorial-card-highlight': highlightedId === example.id }"
+              :data-example-id="example.id"
+            >
               <div>
                 <h4 class="tutorial-card-title">{{ example.title }}</h4>
                 <p class="tutorial-card-desc">{{ example.description }}</p>
@@ -318,15 +483,104 @@ onBeforeUnmount(() => {
   font-weight: 600;
   box-shadow: 0 1px 3px var(--shadow-color);
 }
+.tutorial-search-wrap {
+  position: relative;
+}
 .tutorial-search {
   display: flex;
   align-items: center;
   gap: 5px;
   height: 30px;
-  padding: 0 8px;
+  padding: 0 4px 0 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--background);
+  color: var(--muted);
+}
+.tutorial-search-toggle {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.tutorial-search-toggle:hover {
+  background: var(--panel);
+  color: var(--foreground);
+}
+.tutorial-search-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 360px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  box-shadow: 0 16px 40px var(--shadow-color), 0 2px 8px var(--shadow-color);
+}
+.tutorial-search-group {
+  padding: 5px 8px 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.tutorial-search-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 7px;
+  text-align: left;
+  color: var(--foreground);
+}
+.tutorial-search-item:hover,
+.tutorial-search-item-active {
+  background: var(--primary-soft);
+}
+.tutorial-search-badge {
+  flex-shrink: 0;
+  margin-top: 1px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.tutorial-search-badge-markdown {
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.tutorial-search-badge-mermaid {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.tutorial-search-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.tutorial-search-sub {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.tutorial-search-empty {
+  padding: 16px 10px;
+  text-align: center;
+  font-size: 12px;
   color: var(--muted);
 }
 .tutorial-search:focus-within {
@@ -393,6 +647,11 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--background);
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.tutorial-card-highlight {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-ring);
 }
 .tutorial-card-title {
   font-size: 12.5px;

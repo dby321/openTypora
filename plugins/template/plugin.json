@@ -1,0 +1,27 @@
+{
+  "id": "my-plugin",
+  "name": "我的插件",
+  "version": "1.0.0",
+  "author": "your-name",
+  "category": "效率",
+  "tags": [
+    "示例",
+    "插件"
+  ],
+  "icon": "puzzle",
+  "summary": "一句话介绍插件的主要功能。",
+  "description": "更详细地说明插件能做什么、如何使用以及数据保存在哪里。",
+  "features": [
+    "功能 1",
+    "功能 2"
+  ],
+  "builtin": false,
+  "status": "available",
+  "permissions": [
+    "localStorage"
+  ],
+  "entry": "plugins/my-plugin/index.js",
+  "homepage": "https://github.com/your-name/openTypora-plugin-my-plugin",
+  "install": "在官网下载或通过插件市场安装",
+  "updated": "2026-12-23"
+}

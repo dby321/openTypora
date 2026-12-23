@@ -27,7 +27,9 @@ Typora 风格的所见即所得 Markdown 编辑器，内置 XMind 风格思维�
 - 快速打开与命令面板：`Ctrl+P` 快速切换标签页和最近文件，`Ctrl+Shift+P` 搜索并执行命令
 - 右键菜单：在编辑区右键打开上下文菜单，支持加粗、斜体、下划线、删除线、高亮、行内代码、上标、下标、无序 / 有序 / 任务列表、引用、代码块、添加批注、清除格式，以及剪切 / 复制 / 粘贴 / 全选
 - 斜杠命令：在编辑区输入 `/` 弹出类似 Notion 的命令联想菜单，继续输入关键词筛选，支持 `↑` / `↓` 选择、`Enter` 或 `Tab` 确认、`Esc` 关闭；可快速插入正文、标题、列表、任务列表、引用、代码块、分割线、表格、图片、公式、Mermaid 图表、目录、脚注以及 XMind 导图嵌入 / 导图图片
-- 内置教程：工具栏的教程按钮或命令面板可打开「使用教程」弹窗，包含 Markdown 入门与 Mermaid 图表入门两部分；支持关键词搜索、一键复制代码与将示例直接插入当前文档；Mermaid 教程提供 9 个带实时预览的常用图表示例
+- 内置教程：工具栏的教程按钮或命令面板可打开「使用教程」弹窗，包含 Markdown 入门与 Mermaid 图表入门两部分；支持**下拉搜索联想**（跨分页搜索并跳转高亮对应示例）、一键复制代码与将示例直接插入当前文档；Mermaid 教程提供 **17 种图表**（流程图、泳道图、时序图、类图、状态图、ER 图、Git 图、甘特图、时间线、饼图、象限图、桑基图、XY 图表、思维导图、看板等）的实时预览示例
+- 代码块语言标签：代码块左上角始终显示当前语法名称（JavaScript、Python、纯文本等），编辑与语言切换后实时更新
+- 插入超链接：点击工具栏链接按钮会打开与软件主题一致的「插入 / 编辑超链接」弹窗，支持链接文字、地址自动补全（https://、mailto:）、编辑与移除链接，不再使用浏览器原生 prompt
 
 ### 外观与专注
 
@@ -98,6 +100,20 @@ Typora 风格的所见即所得 Markdown 编辑器，内置 XMind 风格思维�
 - 「生成 Markdown 文档」可将当前导图转换为新的 Markdown 文档标签页；「将当前文档转换为思维导图」支持 Markdown 与导图双向工作流
 - 思维导图快捷键：`Tab` 添加子主题、`Enter` 添加同级、`Shift+Tab` 升级、`F2` 编辑、`Space` 折叠 / 展开、方向键切换主题、`Ctrl+↑/↓` 上移 / 下移、`Ctrl+Z/Y` 撤销 / 重做、`Ctrl+C/X/V` 复制 / 剪切 / 粘贴、`Ctrl+S` 保存、`Ctrl+O` 打开、`Ctrl+F` 适应画布、`Ctrl+=/-/0` 缩放、`F11` 全屏
 
+### 插件市场
+
+- 内置应用内「插件市场」（工具栏拼图图标或命令面板打开），支持关键词搜索与分类下拉筛选、一键安装启用 / 停用 / 打开插件
+- 官方内置插件：**TODO 清单**（待办管理、筛选、一键插入文档任务列表）、**看小说**（本地 TXT 自动识别章节、目录切换、字号调节、阅读进度记忆）、**日历**（月视图、按日期添加日程与圆点标记）；插件状态与数据保存在本机
+- 官网插件市场页面：[plugins.html](https://dby321.github.io/openTypora/plugins.html)，读取 `docs/plugins/registry.json` 展示插件并支持搜索与分类下拉筛选
+- 插件贡献方式：采用 **GitHub Pull Request + JSON Manifest 注册表**；在 `plugins/<id>/` 提交插件源码与说明，在 `docs/plugins/registry.json` 添加条目，运行 `node scripts/validate-plugins.mjs` 校验后提交 PR；详见 [plugins/CONTRIBUTING.md](plugins/CONTRIBUTING.md)
+
+### AI 配置与内置终端
+
+- 「设置 → AI 与终端」提供类似 CC Switch 的多配置管理：新建 / 删除 / 切换 Claude Code、Codex CLI 与 OpenAI 兼容配置（名称、Base URL、API Key、模型）
+- 支持预览与复制 PowerShell / Bash 环境变量命令；可一键写入本机 CLI 配置：Claude 写入 `~/.claude/settings.json`、Codex 写入 `~/.codex/auth.json` 与 `config.toml`（写入前自动备份为 `.opentypora.bak`），OpenAI 兼容配置写入 `~/.opentypora/ai/openai.json`
+- 内置终端（工具栏终端图标或命令面板打开）：在软件内执行 CLI 命令，自动注入当前生效 AI 配置的环境变量；支持选择工作目录、`cd` 切换目录、命令历史、快捷命令、复制输出与清屏（Ctrl+L）
+- API Key 仅保存在本机设置中，请勿分享设置文件
+
 ### 云同步（WebDAV / 夸克网盘 / 百度网盘）
 
 - 云同步默认关闭，需在「设置 → 云同步」中手动开启；关闭时状态栏显示「云同步已关闭」，不会执行任何同步
@@ -151,7 +167,8 @@ pnpm tauri build
 - `src/mindmap/`：思维导图数据模型、布局引擎、主题 / 标记 / 模板、XMind 文件解析与 SVG / PNG 导出
 - `src/components/mindmap/`：思维导图编辑器、画布、属性面板与大纲组件
 - `src-tauri/`：Rust 后端与命令（文件读写、二进制读写、工作区目录、附件保存、WebDAV / 夸克网盘 / 百度网盘同步、更新检查）
-- `docs/`：项目展示网站（GitHub Pages）
+- `docs/`：项目展示网站（GitHub Pages），包含官网插件市场 `docs/plugins.html` 与插件注册表 `docs/plugins/registry.json`
+- `plugins/`：插件贡献指南与 Manifest 模板；`scripts/validate-plugins.mjs` 用于校验插件注册表
 - `.github/workflows/release.yml`：跨平台发布工作流
 
 ## License

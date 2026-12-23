@@ -1,3 +1,4 @@
+mod ai;
 mod attachments;
 mod sync;
 mod update;
@@ -108,6 +109,9 @@ pub fn run() {
             sync::webdav_sync,
             sync::cloud_folder_test,
             sync::cloud_folder_sync,
+            ai::apply_ai_config,
+            ai::run_cli_command,
+            ai::resolve_cli_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

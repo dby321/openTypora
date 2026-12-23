@@ -3,7 +3,7 @@ import { THEMES, type ThemeId } from '../themes'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type EditorWidth = 'narrow' | 'medium' | 'wide' | 'full'
-export type SettingsTab = 'appearance' | 'editor' | 'pdf' | 'sync' | 'about'
+export type SettingsTab = 'appearance' | 'editor' | 'pdf' | 'sync' | 'ai' | 'about'
 export type PdfPageSize = 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal'
 export type PdfOrientation = 'portrait' | 'landscape'
 export type PdfMarginPreset = 'none' | 'narrow' | 'normal' | 'wide' | 'custom'
@@ -35,6 +35,26 @@ export interface SyncSettings {
   propagateDeletes: boolean
 }
 
+export type AiProviderType = 'claude' | 'codex' | 'openai'
+
+export interface AiProfile {
+  id: string
+  name: string
+  type: AiProviderType
+  baseUrl: string
+  apiKey: string
+  model: string
+}
+
+export interface AiSettings {
+  profiles: AiProfile[]
+  activeId: string
+}
+
+export interface PluginSettings {
+  enabled: Record<string, boolean>
+}
+
 export interface Settings {
   themeId: ThemeId
   themeMode: ThemeMode
@@ -56,6 +76,8 @@ export interface Settings {
   customCss: string
   pdf: PdfSettings
   sync: SyncSettings
+  ai: AiSettings
+  plugins: PluginSettings
 }
 
 const STORAGE_KEY = 'opentypora-settings'
@@ -89,6 +111,37 @@ const DEFAULT_PDF: PdfSettings = {
   printBackground: true,
 }
 
+const DEFAULT_AI: AiSettings = { profiles: [], activeId: '' }
+const DEFAULT_PLUGINS: PluginSettings = { enabled: {} }
+
+function asAiProviderType(value: unknown): AiProviderType {
+  return value === 'codex' || value === 'openai' ? value : 'claude'
+}
+
+function normalizeAiProfiles(value: unknown): AiProfile[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item, index) => ({
+      id: typeof item.id === 'string' && item.id ? item.id : `ai-${Date.now()}-${index}`,
+      name: typeof item.name === 'string' ? item.name : 'AI 服务',
+      type: asAiProviderType(item.type),
+      baseUrl: typeof item.baseUrl === 'string' ? item.baseUrl : '',
+      apiKey: typeof item.apiKey === 'string' ? item.apiKey : '',
+      model: typeof item.model === 'string' ? item.model : '',
+    }))
+}
+
+function normalizePluginSettings(value: unknown): PluginSettings {
+  const enabled: Record<string, boolean> = {}
+  if (value && typeof value === 'object') {
+    for (const [key, flag] of Object.entries(value as Record<string, unknown>)) {
+      if (flag === true) enabled[key] = true
+    }
+  }
+  return { enabled }
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   themeId: 'default',
   themeMode: 'system',
@@ -110,6 +163,8 @@ export const DEFAULT_SETTINGS: Settings = {
   customCss: '',
   pdf: { ...DEFAULT_PDF },
   sync: { ...DEFAULT_SYNC },
+  ai: { ...DEFAULT_AI, profiles: [] },
+  plugins: { ...DEFAULT_PLUGINS, enabled: {} },
 }
 
 function clampNumber(value: unknown, fallback: number, min: number, max: number): number {
@@ -161,6 +216,8 @@ function loadSettings(): Settings {
     ...DEFAULT_SETTINGS,
     pdf: { ...DEFAULT_PDF },
     sync: { ...DEFAULT_SYNC },
+    ai: { ...DEFAULT_AI, profiles: [] },
+    plugins: { ...DEFAULT_PLUGINS, enabled: {} },
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -172,6 +229,18 @@ function loadSettings(): Settings {
       data.pdf && typeof data.pdf === 'object' ? (data.pdf as Record<string, unknown>) : {}
     const syncData =
       data.sync && typeof data.sync === 'object' ? (data.sync as Record<string, unknown>) : {}
+    const aiData =
+      data.ai && typeof data.ai === 'object' ? (data.ai as Record<string, unknown>) : {}
+    const aiProfiles = normalizeAiProfiles(aiData.profiles)
+    const storedActiveAi =
+      typeof aiData.activeId === 'string' ? aiData.activeId : ''
+    const activeAiId = aiProfiles.some((p) => p.id === storedActiveAi)
+      ? storedActiveAi
+      : aiProfiles[0]?.id ?? ''
+    const pluginData =
+      data.plugins && typeof data.plugins === 'object'
+        ? (data.plugins as Record<string, unknown>)
+        : {}
     return {
       themeId: asThemeId(data.themeId),
       themeMode: asThemeMode(data.themeMode),
@@ -217,6 +286,11 @@ function loadSettings(): Settings {
         syncInterval: clampNumber(syncData.syncInterval, 15, 1, 1440),
         propagateDeletes: asBoolean(syncData.propagateDeletes, false),
       },
+      ai: {
+        profiles: aiProfiles,
+        activeId: activeAiId,
+      },
+      plugins: normalizePluginSettings(pluginData.enabled),
     }
   } catch {
     return defaults

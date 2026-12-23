@@ -6,7 +6,7 @@
     <title>openTypora — 所见即所得的开源 Markdown 编辑器</title>
     <meta
       name="description"
-      content="openTypora 是一款基于 Tauri 2 + Vue 3 构建的 Typora 风格所见即所得 Markdown 编辑器：即时渲染、源码模式、文档大纲、多标签页、图片粘贴与拖拽、KaTeX 数学公式、Mermaid 图表、内置 Markdown / Mermaid 交互教程、脚注、批注、目录、XMind 风格思维导图与 .xmind 文件支持、Markdown 嵌入 XMind 与一键插入导图图片、Word/HTML/PDF 导出、36 套主题、WebDAV / 夸克网盘 / 百度网盘云同步（默认关闭）、查找替换、更新检查与移动端响应式布局，支持 Windows / macOS / Linux。"
+      content="openTypora 是一款基于 Tauri 2 + Vue 3 构建的 Typora 风格所见即所得 Markdown 编辑器：即时渲染、源码模式、文档大纲、多标签页、图片粘贴与拖拽、KaTeX 数学公式、Mermaid 图表、内置 Markdown / Mermaid 交互教程（下拉搜索、17 种图表含泳道图）、插件市场（TODO / 看小说 / 日历）、AI 配置（Claude Code / Codex）与内置终端、代码块语言标签、主题化链接弹窗、脚注、批注、目录、XMind 风格思维导图与 .xmind 文件支持、Markdown 嵌入 XMind 与一键插入导图图片、Word/HTML/PDF 导出、36 套主题、WebDAV / 夸克网盘 / 百度网盘云同步（默认关闭）、查找替换、更新检查与移动端响应式布局，支持 Windows / macOS / Linux。"
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="openTypora — 所见即所得的开源 Markdown 编辑器" />
@@ -30,6 +30,7 @@
         <nav class="nav-links" aria-label="主导航">
           <a href="#features">功能</a>
           <a href="#preview">预览</a>
+          <a href="plugins.html">插件市场</a>
           <a href="#download">下载</a>
           <a href="#start">快速开始</a>
         </nav>
@@ -222,6 +223,15 @@
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M7 18a5 5 0 0 1-.5-10 6.5 6.5 0 0 1 12.4 2A4 4 0 0 1 19 18H7Z" />
                 <path d="M12 11v6M9.5 13.5 12 11l2.5 2.5" />
+              </svg>
+            </div>
+            <h3><a href="plugins.html" style="text-decoration:none">插件市场（TODO / 看小说 / 日历）</a></h3>
+            <p>内置插件市场支持搜索与分类下拉筛选，可一键安装启用 TODO 清单、看小说、日历等插件；官网插件市场与 <code>docs/plugins/registry.json</code> 注册表同步，采用 GitHub PR + Manifest 方式贡献插件。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 18a5 5 0 0 1-.5-10 6.5 6.5 0 0 1 12.4 2A4 4 0 0 1 19 18z" />
               </svg>
             </div>
             <h3>云同步（WebDAV / 夸克 / 百度网盘）</h3>
@@ -423,6 +433,7 @@ pnpm tauri dev</code></pre>
           </div>
         </div>
         <div class="footer-links">
+          <a href="plugins.html">插件市场</a>
           <a href="https://github.com/dby321/openTypora" target="_blank" rel="noopener">GitHub</a>
           <a href="https://github.com/dby321/openTypora/releases" target="_blank" rel="noopener">Releases</a>
           <a href="https://github.com/dby321/openTypora/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
