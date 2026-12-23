@@ -104,7 +104,7 @@
 
 - 拆分 watcher：
   - 会话 `writeSession`：只 watch `[store.activeId, ...store.tabs.map(t => t.path)]`（浅数组 watch，仅比较路径字符串与 activeId，绝不拼接正文），保证切换标签立即更新 `activePath`。
-  - 未命名草稿：给 `Tab` 增加 `version: number`（初始 0），`store.updateContent` 每次写入 `content` 同时 `tab.version += 1`（不持久化到草稿文件字段）。草稿 watcher 源改为轻量签名 `store.tabs.filter(t => !t.path && t.dirty).map(t => t.id + ':' + t.version + ':' + t.title).join('|')`——O(标签数) 只读数字与短标题，不复制正文，且**等长字符替换/撤销回等长内容时 version 仍递增，绝不漏存草稿**。500ms 防抖回调里实时从 store 读取当前 `tab.content` 写 localStorage（不捕获跨 await 的 tabs 引用）。
+  - 未命名草稿：在 `src/stores/editor.ts` 给 `Tab` 增加 `version: number`（`newTab`/`openTab`/`openDraftTab` 三个构造函数里都显式初始化 `version: 0`），`store.updateContent` 每次写入 `content` 同时 `tab.version += 1`（不持久化到草稿文件字段）。草稿 watcher 源改为轻量签名 `store.tabs.filter(t => !t.path && t.dirty).map(t => t.id + ':' + t.version + ':' + t.title).join('|')`——O(标签数) 只读数字与短标题，不复制正文，且**等长字符替换/撤销回等长内容时 version 仍递增，绝不漏存草稿**。500ms 防抖回调里实时从 store 读取当前 `tab.content` 写 localStorage（不捕获跨 await 的 tabs 引用）。
 - `autoSaveDirtyTabs`：
   - 新增 `autoSaveInFlight` 标志，防止 interval 重叠执行导致慢写入乱序覆盖。
   - 进入循环前 `flushEditorContent()`。
