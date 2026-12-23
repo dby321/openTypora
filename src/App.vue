@@ -50,6 +50,7 @@ import SlashMenu from './components/SlashMenu.vue'
 import TutorialModal from './components/TutorialModal.vue'
 import PluginMarketModal from './components/PluginMarketModal.vue'
 import TerminalPanel from './components/TerminalPanel.vue'
+import PluginDock from './components/PluginDock.vue'
 import ImageLightbox from './components/ImageLightbox.vue'
 import MindMapEditor from './components/mindmap/MindMapEditor.vue'
 import { mindmapOpen } from './composables/useMindmap'
@@ -288,6 +289,7 @@ onUnmounted(() => {
         ></div>
         <Sidebar />
         <EditorPane />
+        <PluginDock />
       </div>
       <SettingsModal />
       <CommandPalette />
