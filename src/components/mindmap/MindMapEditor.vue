@@ -15,6 +15,10 @@ import {
 import { MINDMAP_TEMPLATES } from '../../mindmap/templates'
 import { toggleFullscreen } from '../../composables/useView'
 import { showToast } from '../../composables/useToast'
+import {
+  insertCurrentMindmapEmbed,
+  insertCurrentMindmapImage,
+} from '../../composables/useXmindEmbed'
 import MindMapCanvas from './MindMapCanvas.vue'
 import MindMapInspector from './MindMapInspector.vue'
 import MindMapOutline from './MindMapOutline.vue'
@@ -193,6 +197,14 @@ async function onExportMarkdown() {
 function onConvertMarkdownTab() {
   closeExportMenu()
   convertMindmapToMarkdownTab()
+}
+async function onInsertToDocImage() {
+  closeExportMenu()
+  await insertCurrentMindmapImage()
+}
+async function onInsertToDocEmbed() {
+  closeExportMenu()
+  await insertCurrentMindmapEmbed()
 }
 
 function openPresentation() {
@@ -514,6 +526,15 @@ onBeforeUnmount(() => {
           <AppIcon name="sparkles" :size="15" />
           <span class="hidden md:inline">模板</span>
         </button>
+        <button
+          class="mm-header-btn"
+          title="将当前导图作为图片插入到 Markdown 文档"
+          @mousedown.prevent
+          @click="onInsertToDocImage"
+        >
+          <AppIcon name="mindmap-image" :size="15" />
+          <span class="hidden md:inline">插入文档</span>
+        </button>
         <div class="relative">
           <button class="mm-header-btn" title="导出思维导图" @mousedown.prevent @click.stop="exportMenuOpen = !exportMenuOpen">
             <AppIcon name="download" :size="15" />
@@ -521,6 +542,8 @@ onBeforeUnmount(() => {
             <AppIcon name="chevron-down" :size="12" />
           </button>
           <div v-if="exportMenuOpen" class="mm-export-menu" @click.stop>
+            <button class="mm-export-item" @mousedown.prevent @click="onInsertToDocImage">插入到文档（PNG 图片）</button>
+            <button class="mm-export-item" @mousedown.prevent @click="onInsertToDocEmbed">插入为嵌入 XMind 文件</button>
             <button class="mm-export-item" @mousedown.prevent @click="onExportSvg">导出为 SVG</button>
             <button class="mm-export-item" @mousedown.prevent @click="onExportPng">导出为 PNG</button>
             <button class="mm-export-item" @mousedown.prevent @click="onExportPdf">导出为 PDF / 打印</button>

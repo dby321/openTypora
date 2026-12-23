@@ -10,6 +10,7 @@ import { isDark } from './useTheme'
 import { editorRef, getMarkdown, loadMarkdown, sourceMode, sourceText } from './useEditor'
 import { updateWindowTitle } from './useFiles'
 import { showToast } from './useToast'
+import { notifyXmindChanged } from './useXmindEvents'
 
 export const mindmapOpen = ref(false)
 
@@ -29,6 +30,7 @@ export function showMindmapEditor() {
 
 export function closeMindmapEditor() {
   mindmapOpen.value = false
+  notifyXmindChanged()
 }
 
 export async function openMindmapFile() {
@@ -79,6 +81,7 @@ export async function saveMindmapFile(saveAs = false) {
     const bytes = exportXMindBytes(store.doc)
     await invoke('save_binary', { path, dataBase64: bytesToBase64(bytes) })
     store.markSaved(path)
+    notifyXmindChanged()
     showToast('已保存 XMind 文件', 'success')
     return true
   } catch (err) {

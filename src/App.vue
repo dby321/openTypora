@@ -42,13 +42,18 @@ import CommandPalette from './components/CommandPalette.vue'
 import UpdateDialog from './components/UpdateDialog.vue'
 import ToastHost from './components/ToastHost.vue'
 import MathDialog from './components/MathDialog.vue'
+import AnnotationDialog from './components/AnnotationDialog.vue'
+import ContextMenu from './components/ContextMenu.vue'
+import SlashMenu from './components/SlashMenu.vue'
 import ImageLightbox from './components/ImageLightbox.vue'
 import MindMapEditor from './components/mindmap/MindMapEditor.vue'
 import { mindmapOpen } from './composables/useMindmap'
+import { initAnnotations, startAddAnnotation } from './composables/useAnnotations'
 
 const store = useEditorStore()
 if (store.tabs.length === 0) store.newTab()
 initEditor()
+initAnnotations()
 initTheme()
 initWorkspace()
 bindSearch()
@@ -108,6 +113,11 @@ function onKeydown(event: KeyboardEvent) {
     return
   }
   if (!(event.ctrlKey || event.metaKey)) return
+  if (event.altKey && event.key.toLowerCase() === 'm') {
+    event.preventDefault()
+    startAddAnnotation()
+    return
+  }
   if (event.key === '=' || event.key === '+') {
     event.preventDefault()
     void zoomIn()
@@ -260,6 +270,9 @@ onUnmounted(() => {
       <CommandPalette />
       <UpdateDialog />
       <MathDialog />
+      <AnnotationDialog />
+      <ContextMenu />
+      <SlashMenu />
       <ImageLightbox />
     </template>
     <ToastHost />

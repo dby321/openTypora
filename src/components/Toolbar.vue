@@ -25,6 +25,8 @@ import {
 } from '../composables/useInsert'
 import { isFullscreen, toggleFullscreen } from '../composables/useView'
 import { showMindmapEditor } from '../composables/useMindmap'
+import { startAddAnnotation } from '../composables/useAnnotations'
+import { insertXmindFileEmbed, insertXmindImage } from '../composables/useXmindEmbed'
 import { openSettings, settings } from '../composables/useSettings'
 import { showToast } from '../composables/useToast'
 import { useEditorStore } from '../stores/editor'
@@ -66,16 +68,22 @@ function closeExportMenu() {
   showExportMenu.value = false
 }
 
+function onOpenImageDialogEvent() {
+  openImageDialog()
+}
+
 onMounted(() => {
   bound = () => {
     tick.value++
   }
   editorRef.value?.on('transaction', bound)
   document.addEventListener('click', closeExportMenu)
+  window.addEventListener('opentypora-open-image-dialog', onOpenImageDialogEvent)
 })
 onUnmounted(() => {
   if (bound) editorRef.value?.off('transaction', bound)
   document.removeEventListener('click', closeExportMenu)
+  window.removeEventListener('opentypora-open-image-dialog', onOpenImageDialogEvent)
 })
 
 function active(name: string, args?: Record<string, unknown>): boolean {
@@ -502,6 +510,27 @@ function openPdfSettings() {
         </button>
         <button class="icon-btn" title="插入脚注" @click="insertFootnote">
           <AppIcon name="footnote" :size="16" />
+        </button>
+        <button
+          class="icon-btn"
+          title="添加批注（先选中文字，Ctrl+Alt+M）"
+          @click="startAddAnnotation"
+        >
+          <AppIcon name="annotation" :size="16" />
+        </button>
+        <button
+          class="icon-btn"
+          title="嵌入 XMind 思维导图文件（相对路径）"
+          @click="insertXmindFileEmbed"
+        >
+          <AppIcon name="mindmap-embed" :size="16" />
+        </button>
+        <button
+          class="icon-btn"
+          title="一键插入 XMind 思维导图图片（PNG）"
+          @click="insertXmindImage"
+        >
+          <AppIcon name="mindmap-image" :size="16" />
         </button>
       </div>
     </template>

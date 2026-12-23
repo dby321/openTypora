@@ -20,6 +20,13 @@ import {
 } from '../composables/useWorkspace'
 import { APP_VERSION } from '../constants'
 import { isMobile } from '../composables/useResponsive'
+import { settings } from '../composables/useSettings'
+import {
+  annotationItems,
+  deleteAnnotationItem,
+  jumpToAnnotation,
+  openEditAnnotationItem,
+} from '../composables/useAnnotations'
 import AppIcon from './AppIcon.vue'
 
 interface OutlineItem {
@@ -42,6 +49,7 @@ let refreshBound: (() => void) | null = null
 
 const panelTabs = [
   { id: 'outline' as const, label: '大纲', icon: 'outline' },
+  { id: 'annotations' as const, label: '批注', icon: 'annotation' },
   { id: 'recent' as const, label: '最近', icon: 'clock' },
   { id: 'files' as const, label: '文件', icon: 'folder' },
 ]
@@ -137,7 +145,7 @@ function workspaceName(): string {
   return workspaceRoot.value.split(/[\\/]/).filter(Boolean).pop() ?? workspaceRoot.value
 }
 
-function openRailPanel(panel: 'outline' | 'recent' | 'files') {
+function openRailPanel(panel: 'outline' | 'annotations' | 'recent' | 'files') {
   sidebarPanel.value = panel
   sidebarCollapsed.value = false
 }
@@ -275,6 +283,68 @@ watch([sourceMode, sourceText, () => store.activeId], () => {
             <AppIcon name="outline" :size="18" />
           </span>
           <p class="text-xs text-muted">当前文档没有标题</p>
+        </div>
+      </div>
+
+      <!-- Annotations -->
+      <div v-else-if="sidebarPanel === 'annotations'" class="flex min-h-0 flex-1 flex-col">
+        <div class="min-h-0 flex-1 overflow-y-auto px-2 py-1.5">
+          <div v-for="item in annotationItems" :key="item.key" class="annotation-card group">
+            <button
+              type="button"
+              class="annotation-card-main"
+              :title="item.file ? item.file : item.comment"
+              @click="jumpToAnnotation(item)"
+            >
+              <span class="annotation-card-context">{{ item.context || '（无上下文）' }}</span>
+              <span class="annotation-card-comment">
+                <template v-if="item.file">
+                  <AppIcon name="link" :size="11" />
+                  <span class="truncate">{{ item.file }}</span>
+                </template>
+                <template v-else>{{ item.comment || '（空批注）' }}</template>
+              </span>
+            </button>
+            <div class="annotation-card-actions">
+              <button
+                type="button"
+                class="icon-btn icon-btn-sm"
+                title="编辑批注"
+                :disabled="settings.readOnly"
+                @click.stop="openEditAnnotationItem(item)"
+              >
+                <AppIcon name="edit" :size="13" />
+              </button>
+              <button
+                type="button"
+                class="icon-btn icon-btn-sm"
+                title="删除批注"
+                :disabled="settings.readOnly"
+                @click.stop="deleteAnnotationItem(item)"
+              >
+                <AppIcon name="trash" :size="13" />
+              </button>
+            </div>
+          </div>
+          <div
+            v-if="annotationItems.length === 0"
+            class="flex flex-col items-center gap-2.5 px-4 pt-10 text-center"
+          >
+            <span
+              class="flex size-10 items-center justify-center rounded-xl border border-border bg-background text-muted"
+            >
+              <AppIcon name="annotation" :size="18" />
+            </span>
+            <p class="text-xs leading-relaxed text-muted">
+              当前文档没有批注<br />选中文字后点击工具栏的批注按钮
+            </p>
+          </div>
+        </div>
+        <div
+          v-if="annotationItems.length > 0"
+          class="border-t border-border px-3 py-2 text-[11px] text-muted"
+        >
+          共 {{ annotationItems.length }} 条批注
         </div>
       </div>
 

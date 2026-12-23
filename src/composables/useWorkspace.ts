@@ -20,7 +20,7 @@ function readRoot(): string {
   }
 }
 
-export const sidebarPanel = ref<'outline' | 'recent' | 'files'>('outline')
+export const sidebarPanel = ref<'outline' | 'recent' | 'files' | 'annotations'>('outline')
 export const sidebarCollapsed = ref(false)
 export const sidebarMobileOpen = ref(false)
 export const workspaceRoot = ref(readRoot())

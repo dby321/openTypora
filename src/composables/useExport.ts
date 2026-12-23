@@ -10,6 +10,12 @@ import { currentPalette, isDark } from './useTheme'
 import { showToast } from './useToast'
 import { baseName } from './useFiles'
 import { settings } from './useSettings'
+import { resolveAnnotationFile } from './useAnnotations'
+import {
+  readXmindDocumentFromPath,
+  renderXmindSvg,
+  resolveXmindPath,
+} from '../mindmap/embed'
 
 function escapeHtml(text: string): string {
   return text
@@ -30,7 +36,10 @@ function slugify(text: string): string {
 
 let exportMermaidCounter = 0
 
-async function renderSpecialHtml(bodyHtml: string): Promise<string> {
+async function renderSpecialHtml(
+  bodyHtml: string,
+  basePath: string | null = null,
+): Promise<string> {
   const doc = new DOMParser().parseFromString(bodyHtml, 'text/html')
   doc.querySelectorAll('[data-math-inline], [data-math-block]').forEach((el) => {
     const isBlock = el.hasAttribute('data-math-block')
@@ -114,10 +123,84 @@ async function renderSpecialHtml(bodyHtml: string): Promise<string> {
     }
   }
 
+  for (const el of Array.from(doc.querySelectorAll('[data-xmind-src]'))) {
+    const src = el.getAttribute('data-xmind-src') || ''
+    const alt = el.getAttribute('data-xmind-alt') || ''
+    const resolved = resolveXmindPath(src, basePath)
+    let rendered = false
+    if (resolved.abs && isTauri()) {
+      try {
+        const xdoc = await readXmindDocumentFromPath(resolved.abs)
+        const { svg } = renderXmindSvg(xdoc, isDark.value, 0)
+        const wrapper = doc.createElement('div')
+        wrapper.className = 'xmind-diagram'
+        wrapper.innerHTML = svg
+        if (alt) {
+          const caption = doc.createElement('div')
+          caption.className = 'xmind-caption'
+          caption.textContent = alt
+          wrapper.appendChild(caption)
+        }
+        el.replaceWith(wrapper)
+        rendered = true
+      } catch {
+        rendered = false
+      }
+    }
+    if (!rendered) {
+      const fallback = doc.createElement('div')
+      fallback.className = 'xmind-missing'
+      fallback.textContent = `[XMind 思维导图：${alt || src}]`
+      el.replaceWith(fallback)
+    }
+  }
+
   doc.querySelectorAll('[data-footnote-ref]').forEach((el) => {
     const label = el.getAttribute('data-footnote-ref') || el.textContent || ''
     el.textContent = `[${label}]`
   })
+
+  const annotationNodes = Array.from(doc.querySelectorAll('[data-annotation]'))
+  if (annotationNodes.length > 0) {
+    const section = doc.createElement('section')
+    section.className = 'annotation-export-list'
+    const title = doc.createElement('div')
+    title.className = 'annotation-export-title'
+    title.textContent = '批注'
+    section.appendChild(title)
+    let index = 0
+    for (const el of annotationNodes) {
+      index++
+      const file = el.getAttribute('data-file') || ''
+      const comment = el.getAttribute('data-comment') || ''
+      let content = comment
+      if (file) {
+        const resolved = resolveAnnotationFile(file, basePath)
+        if (resolved.abs && isTauri()) {
+          try {
+            content = await invoke<string>('read_text_file', { path: resolved.abs })
+          } catch {
+            content = `[批注文件：${file}]`
+          }
+        } else {
+          content = `[批注文件：${file}]`
+        }
+      }
+      if (!content.trim()) content = '（空批注）'
+      const ref = doc.createElement('sup')
+      ref.className = 'annotation-export-ref'
+      ref.textContent = `[批注${index}]`
+      ref.setAttribute('title', content)
+      el.replaceWith(ref)
+      const item = doc.createElement('div')
+      item.className = 'annotation-export-item'
+      item.textContent = file
+        ? `[批注${index}] ${file}：${content}`
+        : `[批注${index}] ${content}`
+      section.appendChild(item)
+    }
+    doc.body.appendChild(section)
+  }
 
   return doc.body.innerHTML
 }
@@ -202,6 +285,14 @@ function buildHtmlDocument(title: string, bodyHtml: string): string {
   .markdown-body .footnote-definition { display: flex; gap: 0.4em; color: var(--muted); font-size: 0.9em; }
   .markdown-body .footnote-label { font-weight: 600; }
   .markdown-body .mermaid-source { white-space: pre; }
+  .markdown-body .xmind-diagram { margin: 1.2em 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); text-align: center; }
+  .markdown-body .xmind-diagram svg { max-width: 100%; height: auto; }
+  .markdown-body .xmind-caption { margin-top: 8px; font-size: 0.85em; color: var(--muted); }
+  .markdown-body .xmind-missing { margin: 1em 0; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); font-size: 0.9em; }
+  .markdown-body .annotation-export-ref { color: #b45309; font-size: 0.75em; font-weight: 600; }
+  .markdown-body .annotation-export-list { margin-top: 2em; padding-top: 1em; border-top: 1px solid var(--border); font-size: 0.9em; }
+  .markdown-body .annotation-export-title { font-weight: 700; margin-bottom: 0.5em; }
+  .markdown-body .annotation-export-item { padding: 2px 0; color: var(--muted); white-space: pre-wrap; }
   ${katexCss.replace(/@font-face\s*\{[^}]*\}/g, '')}
 </style>
 </head>
@@ -225,7 +316,7 @@ export async function exportHtml() {
   if (!tab || !editor) return
   if (sourceMode.value) setSourceMode(false)
   const title = tab.title.replace(/\.(md|markdown|txt)$/i, '') || '未命名'
-  const html = buildHtmlDocument(title, await renderSpecialHtml(editor.getHTML()))
+  const html = buildHtmlDocument(title, await renderSpecialHtml(editor.getHTML(), tab.path))
   const defaultPath = tab.path
     ? tab.path.replace(/\.[^./\\]+$/, '.html')
     : `${title}.html`
@@ -261,7 +352,8 @@ function applyPdfPrintStyle() {
   html, body, #app, .app-root, .app-main { -webkit-print-color-adjust: ${colorAdjust} !important; print-color-adjust: ${colorAdjust} !important; }
   .tiptap-prose h1, .tiptap-prose h2, .tiptap-prose h3, .tiptap-prose h4, .tiptap-prose h5, .tiptap-prose h6 { break-after: avoid; page-break-after: avoid; }
   .tiptap-prose pre, .tiptap-prose table, .tiptap-prose blockquote, .tiptap-prose img, .tiptap-prose ul[data-type="taskList"] li,
-  .tiptap-prose .math-node, .tiptap-prose .mermaid-node, .tiptap-prose .toc-node, .tiptap-prose .footnote-definition { break-inside: avoid; page-break-inside: avoid; }
+  .tiptap-prose .math-node, .tiptap-prose .mermaid-node, .tiptap-prose .toc-node, .tiptap-prose .footnote-definition, .tiptap-prose .xmind-node { break-inside: avoid; page-break-inside: avoid; }
+  .tiptap-prose .xmind-svg { max-height: none !important; overflow: visible !important; }
   ${backgroundRule}
 }`
 }
@@ -322,7 +414,7 @@ export async function exportHtmlPlain() {
 <title>${escapeHtml(title)}</title>
 </head>
 <body>
-${await renderSpecialHtml(editor.getHTML())}
+${await renderSpecialHtml(editor.getHTML(), tab.path)}
 </body>
 </html>
 `
@@ -406,7 +498,8 @@ export async function copyMarkdown() {
 export async function copyHtml() {
   const editor = editorRef.value
   if (!editor) return
-  const html = await renderSpecialHtml(editor.getHTML())
+  const tab = useEditorStore().activeTab
+  const html = await renderSpecialHtml(editor.getHTML(), tab?.path ?? null)
   const ok = await writeClipboard(currentPlainText(), html)
   showToast(ok ? '已复制 HTML' : '复制失败', ok ? 'success' : 'error')
 }

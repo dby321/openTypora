@@ -29,6 +29,12 @@ fn save_markdown(path: String, content: String) -> Result<(), String> {
     std::fs::write(path, content).map_err(|e| format!("保存文件失败：{e}"))
 }
 
+/// Read an arbitrary UTF-8 text file (e.g. a referenced annotation document).
+#[command]
+fn read_text_file(path: String) -> Result<String, String> {
+    std::fs::read_to_string(&path).map_err(|e| format!("读取文件失败：{e}"))
+}
+
 /// Read an arbitrary binary file (e.g. .xmind archive) as base64.
 #[command]
 fn read_binary_base64(path: String) -> Result<String, String> {
@@ -89,6 +95,7 @@ pub fn run() {
             save_markdown,
             save_binary,
             read_binary_base64,
+            read_text_file,
             open_path,
             workspace::list_workspace,
             workspace::create_markdown_file,

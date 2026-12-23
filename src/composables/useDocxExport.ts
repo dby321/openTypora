@@ -79,6 +79,16 @@ function inlineChildren(
       runs.push(new TextRun({ text: `$${node.attrs?.latex ?? ''}$`, italics: true, color: '4F46E5' }))
     } else if (node.type === 'footnoteReference') {
       runs.push(new TextRun({ text: `[${node.attrs?.label ?? ''}]`, superScript: true, color: '4F46E5' }))
+    } else if (node.type === 'annotation') {
+      const file = String(node.attrs?.file ?? '')
+      const comment = String(node.attrs?.comment ?? '')
+      runs.push(
+        new TextRun({
+          text: file ? `[批注：${file}]` : `[批注：${comment}]`,
+          color: 'B45309',
+          size: 18,
+        }),
+      )
     } else if (node.type === 'image') {
       runs.push(new TextRun({ text: `[图片：${node.attrs?.alt || node.attrs?.src || ''}]`, italics: true, color: '6B7280' }))
     } else if (node.content) {
@@ -282,6 +292,23 @@ function convertBlocks(nodes: JsonNode[], headingList?: Array<{ level: number; t
             }),
           )
         }
+        break
+      }
+      case 'xmindBlock': {
+        const label = String(node.attrs?.alt ?? '') || String(node.attrs?.src ?? '')
+        output.push(
+          new Paragraph({
+            children: [
+              new TextRun({
+                text: `[XMind 思维导图：${label}]`,
+                italics: true,
+                color: '6B7280',
+              }),
+            ],
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 120, after: 120 },
+          }),
+        )
         break
       }
       case 'footnoteDefinition': {

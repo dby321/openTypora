@@ -21,6 +21,8 @@ import { FootnoteReference, FootnoteDefinition } from '../extensions/footnotes'
 import { CustomSubscript, CustomSuperscript } from '../extensions/subSuperscript'
 import { SmartTyping } from '../extensions/typing'
 import { EmojiShortcode } from '../extensions/emoji'
+import { Annotation } from '../extensions/annotation'
+import { XMindBlock } from '../extensions/xmind'
 
 const lowlight = createLowlight(common)
 
@@ -235,6 +237,8 @@ export function initEditor() {
       FootnoteDefinition,
       SmartTyping,
       EmojiShortcode,
+      Annotation,
+      XMindBlock,
       Placeholder.configure({
         placeholder: '开始输入……支持 Markdown 快捷语法（# 标题、**粗体**、- 列表、> 引用、$公式$、==高亮==）',
       }),

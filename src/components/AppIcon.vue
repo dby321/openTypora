@@ -72,6 +72,15 @@ const ICONS: Record<string, string> = {
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
   fit: '<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/><rect x="8" y="8" width="8" height="8" rx="1.5"/>',
   presentation: '<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/><path d="m10 8 2 2 3-3"/>',
+  annotation: '<path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/><path d="M8 10h8M8 14h5"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  trash: '<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
+  'mindmap-embed': '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="12" cy="12" r="2"/><circle cx="6.5" cy="8" r="1.2"/><circle cx="6.5" cy="16" r="1.2"/><circle cx="17.5" cy="8" r="1.2"/><circle cx="17.5" cy="16" r="1.2"/><path d="m10.5 11-3-2.4M13.5 11l3-2.4M10.5 13l-3 2.4M13.5 13l3 2.4"/>',
+  'mindmap-image': '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="10" cy="10" r="2"/><circle cx="6.5" cy="14.5" r="1.1"/><path d="m8.6 10.6-1.2 2.8"/><path d="M14 20l3.2-3.6L20.5 20M17.2 16.4V21"/>',
+  cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.6 16.4M8.6 7.6 20 20"/>',
+  paste: '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 13h6M9 17h4"/>',
+  'select-all': '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="4 3"/><path d="m8 12 2.5 2.5L16 9.5"/>',
+  'clear-format': '<path d="m7 21-4-4L15 5a2.8 2.8 0 0 1 4 4L7 21z"/><path d="m11 9 4 4"/><path d="M5 21h14"/>',
 }
 
 withDefaults(

@@ -162,6 +162,7 @@ const shortcuts = [
   { label: '快速打开', keys: 'Ctrl+P' },
   { label: '命令面板', keys: 'Ctrl+Shift+P' },
   { label: '跳转到行（源码模式）', keys: 'Ctrl+G' },
+  { label: '添加批注（选中文字）', keys: 'Ctrl+Alt+M' },
   { label: '进入全屏', keys: 'F11' },
   { label: '放大 / 缩小 / 重置缩放', keys: 'Ctrl+= / Ctrl+- / Ctrl+0' },
   { label: '打开设置', keys: 'Ctrl+,' },

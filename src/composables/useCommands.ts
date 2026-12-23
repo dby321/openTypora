@@ -34,6 +34,8 @@ import {
   openMindmapTemplate,
   showMindmapEditor,
 } from './useMindmap'
+import { showAnnotationsPanel, startAddAnnotation } from './useAnnotations'
+import { insertXmindFileEmbed, insertXmindImage } from './useXmindEmbed'
 
 export function goToLine() {
   if (!sourceMode.value) {
@@ -113,6 +115,20 @@ export const commandItems: CommandItem[] = [
     title: '打开思维导图编辑器',
     keywords: 'mindmap editor 导图',
     run: () => showMindmapEditor(),
+  },
+  {
+    id: 'insert-xmind-embed',
+    icon: 'mindmap-embed',
+    title: '嵌入 XMind 思维导图文件（相对路径）…',
+    keywords: 'xmind embed mindmap 嵌入 导图 相对路径',
+    run: () => void insertXmindFileEmbed(),
+  },
+  {
+    id: 'insert-xmind-image',
+    icon: 'mindmap-image',
+    title: '一键插入 XMind 思维导图图片（PNG）…',
+    keywords: 'xmind image png mindmap 导图 图片 一键 插入',
+    run: () => void insertXmindImage(),
   },
   {
     id: 'new-window',
@@ -302,6 +318,21 @@ export const commandItems: CommandItem[] = [
     title: '插入脚注',
     keywords: 'footnote 脚注',
     run: () => insertFootnote(),
+  },
+  {
+    id: 'annotate',
+    icon: 'annotation',
+    title: '添加批注…',
+    hint: 'Ctrl+Alt+M',
+    keywords: 'annotation comment 批注 评论 标注',
+    run: () => startAddAnnotation(),
+  },
+  {
+    id: 'annotations-panel',
+    icon: 'annotation',
+    title: '显示批注列表',
+    keywords: 'annotation comments 批注 列表',
+    run: () => showAnnotationsPanel(),
   },
   {
     id: 'copy-markdown',
