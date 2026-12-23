@@ -142,6 +142,12 @@ Typora 风格的所见即所得 Markdown 编辑器，内置 XMind 风格思维�
 
 > 安装包未做代码签名，首次运行可能被系统提示，请选择「仍要打开」。
 
+### IDEA 插件与浏览器扩展
+
+- **IntelliJ IDEA 插件**：在 IDEA 的项目树 / 编辑器右键菜单与 Tools 菜单中添加「在 openTypora 中打开」和「设置 openTypora 路径…」，源码位于 `idea-plugin/`，Release 提供 `openTypora-idea-plugin-0.9.0.zip`（Settings → Plugins → Install Plugin from Disk 安装）
+- **浏览器插件（Chrome / Edge，Manifest V3）**：点击工具栏图标或按 `Ctrl+Shift+Y` 在新标签页打开 openTypora Markdown 编辑器，支持 Mermaid、代码块语言标签、内置教程与插件市场；源码位于 `browser-extension/`，Release 提供 `openTypora-browser-extension-0.9.0.zip`，可通过开发者模式加载或解压后加载
+- 打包脚本：`node scripts/build-idea-plugin.mjs`、`node scripts/build-browser-extension.mjs`
+
 ## 从源码运行
 
 需要 Node.js、pnpm、Rust 工具链；Windows 另需 WebView2 与 MSVC C++ 生成工具。

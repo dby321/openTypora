@@ -1,0 +1,21 @@
+<idea-plugin>
+  <id>com.opentypora.idea</id>
+  <name>openTypora</name>
+  <vendor>openTypora</vendor>
+  <description><![CDATA[
+    在 IntelliJ IDEA 中集成 openTypora：在项目树或编辑器右键菜单选择 Markdown 文件，一键在 openTypora 中打开编辑。
+    支持配置 openTypora 可执行文件路径或通过 OPENTYPORA_PATH 环境变量指定。
+  ]]></description>
+  <depends>com.intellij.modules.platform</depends>
+  <idea-version since-build="223"/>
+  <actions>
+    <action id="OpenTypora.OpenAction" class="com.opentypora.idea.OpenInOpenTyporaAction" text="在 openTypora 中打开" description="用 openTypora 打开当前 Markdown 文件">
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </action>
+    <action id="OpenTypora.SetPathAction" class="com.opentypora.idea.SetOpenTyporaPathAction" text="设置 openTypora 路径…" description="配置 openTypora 可执行文件路径">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </action>
+  </actions>
+</idea-plugin>

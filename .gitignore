@@ -17,3 +17,6 @@ src-tauri/gen/
 
 # IDE state
 .openidea/
+browser-extension/unpacked/
+release-artifacts/
+idea-plugin/build/
