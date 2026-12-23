@@ -10,13 +10,15 @@
 2. 重做 AI 配置与内置终端：有程序员工作流思维，终端体验对齐 VS Code（真实交互式 shell、ANSI/全屏程序、Ctrl+C、多标签、底部面板）。
 3. 启用的插件显示在软件右侧，支持拖拽调整顺序并方便调用；插件可直接在右侧面板内使用，不再只能弹模态框遮挡编辑器。
 4. 精简 README，把细节迁移到仓库 `wiki/` 与官网教程中心，消除失效 Wiki 链接。
-5. 官网按已选定的 **B 深色开发者科技风**重做（首页、插件市场、教程中心），分享文案移到独立页 `share.html`，去掉 Star 曲线大图。
+5. 官网按已选定的 **B 深色开发者科技风**重做（首页、插件市场、教程中心三页 Vue 应用）：主标题固定不改布局、分享做成右下角悬浮面板、首页不展示「Star 趋势与教程中心」区块、打字演示做得炫酷且面板高度固定、所有下拉菜单换成 Vue 自定义组件（`AppSelect.vue`）。
 6. 全链路可测试、可回归：先写能复现 bug/竞态的失败测试，再改源码，最后跑 Rust 测试、Node 原生测试、`pnpm build`、真实浏览器/桌面 WebView2 验证。
+
+补充非目标：不做独立的 `share.html` 页（分享统一为全站右下角悬浮组件）；不在首页保留任何 Star 趋势或教程中心推荐卡片区块。
 
 非目标（Non-goals）：
 
 - 不改动云同步协议本身（除必要的文件写入原子性复用外）。
-- 不把项目迁移到 VitePress/React 等新框架；官网仍是 `docs/` 下纯 HTML/CSS/原生 JS，GitHub Pages 零构建直接发布。
+- 不把项目迁移到 Nuxt/VitePress/React；官网改为 Vue 3 SFC 源码（`site/`）用仓库现有 Vite 多页构建到 `docs/`，提交构建产物，GitHub Pages（main `/docs`）直接静态发布、无需 CI 改动。
 - 不擅自发布 GitHub Release（v0.9.0 目前仍是 draft），不擅自推送 GitHub Wiki 远端或推送 main。
 - 不实现第三方远程 JS 代码插件运行时（现有官方内置插件机制与 Manifest 贡献流程保持不变）。
 
@@ -66,10 +68,16 @@
 - 方案 B（不选）：继续在弹窗里加标签页。仍然遮挡编辑器，不能边写作边用 TODO/日历。
 - 方案 C（不选）：浮动小窗。窗口拖拽与边界碰撞复杂，移动端体验差。
 
-### 3.5 官网风格与推广内容（用户已选定）
+### 3.5 官网架构与组件方案（含用户最新反馈）
 
-- 视觉：用户从 A/B/C 中选定 **B 深色开发者科技风**。
-- 推广模块：用户选定 **22 平台分享文案移到独立 `share.html`，首页去掉 Star History 大图**。
+- 视觉：用户已选定 **B 深色开发者科技风**。
+- 架构选择（选用 **方案 A：Vue 3 SFC 多页应用 + Vite 预构建到 `docs/`**）：
+  - 源码放 `site/`（`site/*.html` 三个入口 + `site/main.ts` + `site/components/*.vue` + `site/style.css`），新增根目录 `vite.website.config.ts`（`base: './'`、`publicDir: false`、`rollupOptions.input` 指向三个 HTML、输出目录 `docs/`、`emptyOutDir: false`、产物文件名放 `assets/site/[name]-[hash].*`）。
+  - 新增 `scripts/build-website.mjs` 与 `package.json` 脚本 `"build:site"`（先跑 `vue-tsc --noEmit -p site/tsconfig.json` 再构建）：脚本**只清理生成的 `docs/assets/site/` 目录和三个生成的 HTML**（绝不触碰 `docs/assets/icon.png`、截图、`docs/plugins/registry.json`、`docs/.nojekyll`、`docs/superpowers/`），调用 Vite JS API 构建并校验三个 HTML 均存在且引用 `./assets/site/...` 相对路径。
+  - 构建后的 HTML、JS、CSS 提交进 git；已确认 GitHub Pages 配置为 `main` 分支 `/docs`，推送后零 CI 直接生效；保留根目录原 `vite.config.ts` 与 `pnpm build`（桌面端）完全不变。
+  - 页面 URL 保持 `index.html`、`plugins.html`、`guides.html` 不变；不生成 `share.html`。确认无引用后删除废弃的 `docs/app.js`、`docs/interactive.js`、`docs/style.css`。
+- 方案 B（不选）：本地 vendor vue.esm-browser.prod.js 跑字符串模板，无 SFC 作用域样式与类型检查、DOM 模板解析坑多。
+- 方案 C（不选）：继续纯原生 JS 手写自定义下拉，违背用户「要用 Vue 的组件」的明确要求。
 
 ## 4. 卡顿根因与修复设计（桌面源码）
 
@@ -252,6 +260,42 @@ Rust `ai.rs` 改造：
   - 环境变量预览框（默认掩码 API Key，点击「显示明文」才展开）：tab 切换 PowerShell / Bash，复制按钮使用正确的转义函数；提供「仅复制不含密钥版本」小按钮或说明。
 - 布局响应式：SettingsModal 现有宽度下 `ai-layout` 左栏缩到 200px，移动端（窄窗口）改上下布局。
 
+## 5.4 Mermaid 放大查看、缩放平移与编辑布局 bug 修复
+
+### 已定位问题
+
+- `MermaidView.vue` 样式错误：`.mermaid-edit-body` 没有任何样式规则，`grid-template-columns`、`gap`、`padding`、`overflow`、`min-height` 被误写在 `.mermaid-edit-head` 上（head 同时写了 `display:flex`）。结果编辑弹窗「源码 / 实时预览」两列上下堆叠，预览被压窄。
+- 全局 `src/style.css` 的 `.tiptap-prose .mermaid-output svg { max-width:100%; height:auto }` 把复杂图强行缩进容器宽导致字很小；容器还设了 `cursor:pointer` 与整片 `@dblclick="startEdit"`，与缩放平移冲突。
+- 教程弹窗 `TutorialModal.vue` 的 Mermaid 预览同样缩得很小且无法放大。
+
+### 方案选择
+
+- 方案 A（选用）：新增通用组件 `src/components/MermaidViewer.vue`（自包含内联缩放视图 + Teleport 全屏放大弹窗）与纯尺寸函数 `src/utils/svgSize.ts`（`parseSvgSize(svg): { width, height }` 读取 viewBox 或 width/height，失败回退 800x450，node:test 单测）。复用到：编辑器 Mermaid 节点、Mermaid 编辑弹窗实时预览、内置教程 Mermaid 预览。官网打字演示/预览中的 Mermaid 或截图放大复用官网 `ZoomLightbox.vue`。
+- 方案 B（不选）：只加 CSS transform:scale 放大镜。外层布局尺寸不变易遮挡、坐标换算难；按显式像素宽高 `baseWidth*scale`、`baseHeight*scale` 设置内层画布，矢量 SVG 无损清晰且滚动可靠。
+
+### MermaidViewer.vue 规格
+
+Props：`svg: string`、`inlineMaxHeight?: number`（默认 480，编辑预览 340，教程卡 220）、`compact?: boolean`（小卡简化工具条，保留「放大查看」按钮与双击放大）。
+
+- 缩放状态：`zoom` 范围 0.25–5.0；`mode: 'fit' | 'manual'`（默认 fit 适应容器宽，ResizeObserver 在容器宽变化时重算 fit scale；manual 不被 resize 覆盖）。内联 fit scale 最高不超过 1.5x 避免小图过度放大，用户可继续手动放大。
+- 内联视图：
+  - 滚动容器 `position:relative; overflow:auto`，顶部或浮动工具条含 `−`、百分比（点击恢复适应宽度）、`+`、`适应宽度`、`放大查看`；按钮全部 `@mousedown.stop.prevent`、`@click.stop` 防触发 ProseMirror 节点拖拽。
+  - 内层画布显式 `width: scaledW px; height: scaledH px` 包裹 `v-html="svg"`，用高优先级与 `:deep(svg){ width:100% !important; height:100% !important; max-width:none !important; display:block }` 覆盖全局限制；同时把 `src/style.css` 中 `.mermaid-output` 的 `cursor:pointer` 改 default。
+  - `Ctrl/Cmd + 滚轮`缩放：onMounted 对滚动容器 `addEventListener('wheel', handler, { passive:false })`，仅 ctrl/meta 时 `preventDefault + stopPropagation`（不触发应用整体缩放）并以鼠标位置为锚点调 scrollLeft/Top。普通滚轮正常滚动。
+  - 拖拽平移：内容大于可视区时 cursor grab，pointer 拖拽改 scrollLeft/Top。
+  - 双击图表区打开全屏放大（不再双击进源码编辑；编辑走明确「编辑源码」按钮）。
+- 全屏放大弹窗（Teleport body，z-index 100）：
+  - `role="dialog" aria-modal="true" aria-label="Mermaid 图表放大查看"`，工具栏：`−`、百分比（点击适应窗口）、`+`、`适应窗口`（按可视宽高算 min(availW/baseW, availH/baseH)）、`100% 原始尺寸`、关闭（Esc）。
+  - 内容区 `overflow:auto`，内层显式像素画布 `margin:0 auto`（窄则居中，宽则左对齐可滚到左上）；支持拖拽平移与 Ctrl+滚轮缩放。
+  - 打开时用 capture 阶段 `window.addEventListener('keydown', onKey, true)` 监听 Esc 并 `preventDefault/stopPropagation`（或 stopImmediatePropagation），只关全屏不关底层编辑/设置弹窗；关闭与卸载时移除监听与 ResizeObserver。默认打开为「适应窗口」。
+
+### 接入点与样式修复
+
+1. `MermaidView.vue`：原 `.mermaid-output` 内裸 `v-html` 换为 `<MermaidViewer :svg="svg" />`，移除 `@dblclick="startEdit"`；header 保留明确「编辑源码」按钮。
+2. 修编辑弹窗 CSS：`.mermaid-edit-head` 去掉 grid-template-columns、overflow:auto、min-height:0；新增正确 `.mermaid-edit-body { flex:1; display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,0.95fr); gap:14px; padding:14px 16px; overflow:auto; min-height:0 }`；实时预览改用 `<MermaidViewer :svg="previewSvg" :inline-max-height="340" />`，父容器改 `display:block; overflow:hidden; padding:0` 避免双滚动条；<=720px 单列。
+3. `TutorialModal.vue`：`.tutorial-preview-svg` 改用 `<MermaidViewer :svg="..." :inline-max-height="220" compact />`（保留 loading/error 分支）。
+4. `svgSize.ts` 单测：viewBox、width/height（px/pt/纯数字）、非法 SVG 回退。
+
 ## 6. 右侧插件栏与拖拽顺序调用
 
 ### 6.1 状态与持久化（`useSettings.ts` / `usePlugins.ts`）
@@ -284,7 +328,7 @@ Rust `ai.rs` 改造：
   - 头部：插件图标 + 名称 + 版本小标签，右侧「在插件市场停用」（或从列表移除的 trash/close 按钮）、收起面板按钮。
   - 内容区：`<KeepAlive><component :is="activePluginComponent" /></KeepAlive>`（映射 id -> TodoPlugin/NovelPlugin/CalendarPlugin），切换 tab 不重置看小说的阅读位置或日历选中日期。
   - 响应式：宽屏（>=860px）作为 flex 项推挤布局；窄屏/移动端（<860px）右侧活动栏保留 40px，插件面板用 `position: fixed` 浮在编辑区右侧（宽 `min(320px, calc(100vw - 56px))`，z-index 高于编辑器但低于弹窗），避免把编辑器挤没。
-  - 监听 `settings.plugins.enabled` 变化确保 `activeRightPluginId` 始终有效或面板收起；在 `App.vue` 全局 `onKeydown` 不因右侧输入框触发编辑器快捷键（输入框/textarea 本身已有原生行为？检查 App.vue 全局 Ctrl+F 等是否拦截 input —— `onKeydown` 当前未排除 INPUT/TEXTAREA？！检查 App.vue 110-120 行后若未排除，补上对 `input, textarea, [contenteditable=true], .xterm` 的快捷键豁免（仅豁免 F11/Esc/Ctrl+S? 程序员惯例在设置输入框 Ctrl+S 也不应意外保存背后文档）——作为通用快捷键 bug 一并验证修复）。
+  - 监听 `settings.plugins.enabled` 变化确保 `activeRightPluginId` 始终有效或面板收起。另修复 `App.vue` 全局 `onKeydown` 通用快捷键 bug（当前未排除 input/textarea）：处理 Ctrl/Cmd 组合键前，若 target 匹配 `.xterm`、非 `.ProseMirror` 的 `input, textarea, select` 或非 ProseMirror `[contenteditable=true]` 则直接 return（ProseMirror 主编辑器快捷键正常，输入框与终端不误触编辑器保存/查找/关闭标签）；终端快捷键处理见 5.2 节。
 
 ### 6.3 市场弹窗精简（`PluginMarketModal.vue`）
 
@@ -338,103 +382,87 @@ Rust `ai.rs` 改造：
   - **AI 配置与集成终端（新 PTY 终端用法、会话环境注入 vs 全局写入、wire_api 选择、快捷键）**
 - `#markdown`、`#mermaid`、`#build` 保留并更新过时文案：把「首页 Markdown 语法打字演示会逐字演示 22 种」改成链接 `index.html#demo` 的实时 Markdown 编辑渲染演示；`#build` 增加指向仓库 Wiki 架构/贡献页的链接。
 
-## 8. 官网 B 深色开发者科技风重做设计
+## 8. 官网 B 深色开发者科技风 + Vue 3 SFC 组件重做设计
 
-### 8.1 视觉与全局规则
+### 8.1 目录、构建与主题基建
 
-- 品牌色与软件本体 `src/style.css` 对齐：
-  - 默认暗色：bg `#0c0c11`、panel `#15151d`、panel-elevated `#1b1b25`、border `#272732`、text `#e8e8ee`、muted `#9a9caa`、primary `#818cf8`（按钮实色可用 `#6366f1` + 白字保证对比度，普通链接/图标用 `#818cf8`）、secondary accent 少量青色 `#22d3ee`、success `#34d399`。
-  - 浅色主题（切换可用且完整设计，不是反色糊弄）：bg `#ffffff`、bg-soft `#f6f6f8`、panel `#ffffff`、panel-2 `#f6f6f8`、border `#e5e6eb`、text `#17171c`、muted `#6f717c`、primary `#4f46e5`。
-- 首次访问默认 dark（用户选「深色为主」），切换写入原有 localStorage key `opentypora-site-theme`；在 `<head>` CSS 前放一小段内联脚本设置 `document.documentElement.dataset.theme` 防 FOUC 闪烁。`app.js` 保留同一 key 与系统变化逻辑（仅在用户未手动保存偏好时默认 dark，不随系统变浅色）。
-- 字体：系统无衬线栈（PingFang/Microsoft YaHei/Noto Sans SC）+ 等宽代码栈（JetBrains Mono/Cascadia Code/Consolas/ui-monospace），不加载会被墙或拖慢首屏的外部 Web Font。
-- 背景：静态极淡的网格点阵/渐变晕光（CSS radial/linear-gradient，透明度克制），**删除鼠标追随 `cursor-glow` 与其 requestAnimationFrame 逻辑**。圆角统一 12–16px，1px 清晰边框，按钮主色对比度 AA；hover 轻微上移/边框高亮；滚动 reveal 只做 8px 轻位移且首屏与无 JS 时立即可见，支持 `prefers-reduced-motion`。
+- 源码目录：
+  - `site/index.html`、`site/plugins.html`、`site/guides.html`：各自带正确 title、精简 meta description（去关键词堆砌）、og 标签、favicon `./assets/icon.png`、主题初始化内联脚本（防 FOUC），body 内 `<div id="app" data-page="home|plugins|guides"></div>` + `<script type="module" src="/main.ts"></script>`（单入口 `site/main.ts` 按 data-page 挂载 `HomePage` / `PluginsPage` / `GuidesPage`）。
+  - `site/tsconfig.json`：target ES2020、module ESNext、moduleResolution bundler、strict true、noEmit true、skipLibCheck true、types ["vite/client"]，include `./**/*.ts` 与 `./**/*.vue`；`build:site` 先跑 `vue-tsc --noEmit -p site/tsconfig.json` 再跑 Vite 构建，根 tsconfig 与桌面 `vite.config.ts` 不动。
+  - `site/AppShell.vue`：包裹 `SiteHeader`、main 插槽、`SiteFooter` 与全站 `ShareWidget`（三页右下角都有悬浮分享）。AppShell 根节点不设 transform，保证 fixed 相对视口。
+- 主题状态 `site/composables/useSiteTheme.ts`：
+  - 默认 dark，localStorage key 沿用 `opentypora-site-theme`；head 内联脚本优先读该 key（只接受 light/dark），无则设 dark。toggle 切换并保存；仅未手动选择过时才跟随系统。
+- 视觉 Token（对齐软件本体 `src/style.css`）：
+  - dark：bg #0c0c11、panel #15151d、panel-2 #1b1b25、border #272732、border-strong #38384a、text #e8e8ee、muted #9a9caa、primary #818cf8（主按钮实色 #6366f1 白字）、accent 少量 #22d3ee、success #34d399。
+  - light：bg #ffffff、panel #ffffff、panel-2 #f6f6f8、border #e5e6eb、text #17171c、muted #6f717c、primary #4f46e5。
+  - 系统无衬线中文栈 + 等宽代码栈（零外部字体请求）；静态极淡网格/径向背景；删除鼠标追随光晕；圆角 12–16px、1px 边框、轻量 reveal（reduced-motion 关闭）。
 
-### 8.2 统一导航与页脚（4 个页面一致）
+### 8.2 共享 Vue 组件
 
-- 4 页：`index.html`、`plugins.html`、`guides.html`、`share.html`（新增）。
-- 桌面 nav-links 统一 6 项：
-  - 功能 `index.html#features`（首页或当前页同源锚点用相对链接，跨页用 `index.html#features`）
-  - 实时演示 `index.html#demo`
-  - 界面预览 `index.html#preview`
-  - 插件市场 `plugins.html`
-  - 教程中心 `guides.html`
-  - 下载 `index.html#download`
-  - 当前页面对应链接加 `.active` 与 `aria-current="page"`（插件页高亮插件市场、教程页高亮教程中心；分享页不强行高亮无关项）。
-- nav-actions 统一：GitHub 图标按钮（教程页目前漏了 GitHub 图标，补上）、主题切换按钮、主按钮「立即下载」。
-- 移动端 <=960px：隐藏横向 nav-links，显示汉堡按钮（`aria-expanded`、`aria-controls`、aria-label），点击展开下拉面板（包含全部 6 个导航链接 + 分享工具链接），点击链接、Esc、点击外部关闭；不再出现手机无法去插件页/教程页的问题。子页之间互相可达。
-- 统一页脚：品牌图标+一句话简介，三组链接（产品：功能/预览/下载；资源：插件市场/教程中心/分享工具/更新日志；社区：GitHub/Releases/仓库 Wiki 目录 `tree/main/wiki`/MIT License），版权与 Tauri/Vue/TipTap 构建说明。
+1. **`AppSelect.vue`（核心自定义下拉，全面替代原生 <select>）**
+   - Props：`modelValue`、`options: Array<{value,label,description?,group?,badge?}>`、`placeholder?`、`searchable?`、`ariaLabel?`、`size?`。
+   - 触发按钮显示当前 label 与 Chevron（展开旋转）；点击或 Enter/Space/ArrowDown 展开；菜单 `<Teleport to="body">` 按 trigger getBoundingClientRect 计算 fixed 坐标（下方不足向上翻，scroll/resize 更新或关闭），不被卡片 overflow:hidden 裁切。
+   - 菜单支持搜索 input（searchable 时自动聚焦、按 label/description/group 过滤）、键盘上下移动高亮、option 主标题+副标题+badge、选中 Check 图标与主色淡底、空态「无匹配选项」。
+   - 无障碍：trigger `role="combobox"`、`aria-expanded`、`aria-controls`、`aria-activedescendant`；list `role="listbox"`、option `role="option"`、`aria-selected`。ArrowUp/Down 循环、Home/End、Enter 选中并焦点回 trigger、Esc 关闭并焦点回 trigger、Tab 关闭；外点 pointerdown 关闭。验收断言全站 `select` 数量为 0。
+2. **`SiteHeader.vue`**：三页一致 sticky 毛玻璃顶栏。品牌 → `index.html`；固定 6 个导航：功能 `index.html#features`、语法演示 `index.html#demo`、预览 `index.html#preview`、插件市场 `plugins.html`、教程中心 `guides.html`、下载 `index.html#download`（当前页 active + aria-current）。右侧统一 GitHub 图标（补教程页缺失）、主题切换、「立即下载」。<=960px 汉堡按钮展开移动菜单（aria-expanded），支持链接点击/Esc/外点关闭。
+3. **`SiteFooter.vue`**：三页一致；链接到 `index.html` 各区块、插件市场、教程中心、CHANGELOG、GitHub/Releases、仓库内文档目录 `https://github.com/dby321/openTypora/tree/main/wiki`（替换失效的线上 /wiki 链接）、MIT。不放 Star 趋势。
+4. **`ShareWidget.vue`（右下角悬浮，替代底部分享区块与 share.html）**
+   - `position:fixed; right:20px; bottom:20px; z-index:60` 胶囊悬浮按钮「分享」；点击在正上方弹出面板：宽 min(400px, calc(100vw - 32px))、max-height min(560px, calc(100vh - 104px)) flex 列，列表内部滚动。<=640px 手机端改 left:12px; right:12px; bottom:76px 并带遮罩点击关闭。
+   - 面板头标题与关闭 X；分组用分段按钮（全部/国内/海外，非下拉）；3 列紧凑平台按钮；下方可编辑 textarea（迁移原 interactive.js 22 条文案）、字数、「复制文案」反馈按钮、有 url 时显示「打开分享页」；小按钮「复制官网」「复制 GitHub」。
+   - Esc 关闭并焦点还给悬浮按钮；桌面 document pointerdown 外点关闭，手机遮罩点击关闭。
 
-### 8.3 首页 `index.html`（顺序与导航一致）
+### 8.3 首页 `HomePage.vue`
 
-1. Hero：
-   - 居中文案区（max-width ~880px）：等宽字体 eyebrow 标签（`TAURI 2 · VUE 3 · TIPTAP · MIT`），固定主标题「所见即所得的<br> Markdown 写作工作台」风格文案（明确中文主标题如「专注写作，不止于 Markdown」+ 副标题点明 Typora 风格；确保断行自然，无循环打字、无光标闪烁残留），副文案 2 行内说清核心差异（WYSIWYG、XMind、Mermaid、PTY 终端与插件）。
-   - 版本状态 pill：`v0.8.0`（元素带 `data-release-version`，静态兜底即当前公开正式版；JS 请求 GitHub latest 成功后更新）· MIT 开源 · Windows / macOS / Linux。
-   - CTA：主按钮「下载 Windows 版」（自动识别 navigator.userAgent/platform 改文案与链接；下载链接由 release 模块填充，静态 HTML 初始就写死可工作的 v0.8.0 NSIS 直链）+ 次按钮「GitHub 源码」。
-   - 移除 5 个外部 shields.io 徽章图（与暗色 UI 风格冲突且加载慢）。下方 4 个简洁 mono 指标：36 套主题 / 17 种 Mermaid 图 / 3 大桌面平台 / 本地优先离线可用。
-   - 首屏下方大窗口展示框（max-width ~1120px）：模拟桌面窗口顶栏 + 视图切换按钮（深色 / 浅色 / 源码 / 思维导图），默认展示新截取的深色编辑器大图；切换按钮切换 img src/alt 与 active 态，图片宽高属性按新图真实尺寸写，不用 CSS 拉伸。窄屏下 tab 横向可滚动，图片自然缩放且清晰。
-2. `#features` 核心能力（6 张卡，取代 15 张文字墙）：
-   - 所见即所得与源码模式（含大纲、多标签、查找替换一句话）
-   - XMind 思维导图（.xmind 读写、7 种布局、Markdown 互转、文档内嵌）
-   - Mermaid、公式与代码（17 图、泳道图弹窗编辑、KaTeX、代码高亮）
-   - 批注、任务与长文工具（CriticMarkup 相对路径批注、表格、脚注、TOC）
-   - 右侧插件栏与市场（启用固定在右侧、拖拽排序、内联使用不挡写作）
-   - AI 配置与集成 PTY 终端（多服务商 Profile、会话注入、PowerShell/bash 多标签终端）
-   - 卡片下放一排紧凑能力标签链接（导出 Word/PDF、WebDAV/夸克/百度云同步、36 主题、专注/打字机模式）。
-3. `#demo` 实时 Markdown 演示（替换假打字预览）：
-   - 左侧可编辑 `<textarea>`（等宽字体、行号/高度美观），右侧实时渲染容器；顶部 4 个预设按钮（写作排版 / 任务与表格 / 代码与引用 / 批注与进阶语法示例——批注在纯静态演示中说明软件内效果并以标记样式呈现）+「恢复默认」按钮 + 字数统计。**取消所有自动 setInterval 轮播**。
-   - 纯原生 JS 安全 Markdown 子集解析器（独立 `demo-markdown.js` 或纯函数模块供浏览器 script 与 node:test 双用）：先 HTML escape 输入，再支持 h1–h4、ul/ol/任务列表（disabled checkbox）、blockquote、hr、 fenced code block（escape 代码内容）、table、行内 code/bold/italic/del/mark；链接只允许 `http://`、`https://`、`mailto:`，加 `rel="noopener noreferrer"`；不执行原始 HTML（输入 `<script>` 或 `<img onerror>` 只显示文本，测试断言）。Mermaid/KaTeX 不做假渲染，改为卡片下方明确说明「Mermaid 与公式在软件内原生渲染」并链到真实预览大图。
-4. `#preview` 大图预览区：单个大图查看器 + 4 个视图选项卡（浅色写作 / 深色界面 / 源码模式 / 思维导图）+ 图注；不复读同一图三次，也不塞 3 张看不清的小图。Hero 默认显示深色，本区默认浅色或思维导图，减少视觉重复。
-5. `#workflow`（或并入 features/demo 后）开发者工作流双栏卡：左侧展示 PTY 终端特性与快捷键清单（PowerShell/bash、多标签、Ctrl+`、Ctrl+C 交互、AI 环境注入），右侧终端风格代码/命令示意块（静态示意明确是终端命令示例，不伪装成交互程序）+「查看 AI 与终端指南」链到 `guides.html`。
-6. `#download` 下载区：
-   - 说明当前版本 `data-release-version`、免费开源、未签名提示一句话（首次运行选择仍要运行）。
-   - Windows / Linux / macOS 三张卡：OS 检测给当前用户平台卡加高亮边框与「当前系统」小标；列出真实安装包文件名 code + 格式说明 + **直接指向资产文件的下载按钮**（静态 HTML 初始全部写 v0.8.0 已验证资产直链 `https://github.com/dby321/openTypora/releases/download/v0.8.0/<asset>`，macOS 指向已验证存在的 `openTypora_0.8.0_universal.dmg`，不再写「完成后提供」）。
-   - `home.js` 的 `loadLatestRelease()`：fetch `https://api.github.com/repos/dby321/openTypora/releases/latest`（AbortController 6s 超时），仅当 `res.ok` 且 JSON 含合法 `tag_name` 与数组 `assets` 时更新版本号文本与卡片/按钮 href（按文件名后缀/命名规则匹配 `.exe` setup、`.msi`、`.dmg`、`.AppImage`、`.deb`、`.rpm`，缺失某平台资产时该平台按钮降级为 Releases 页面链接并保留提示）。API 失败（限流/断网）静默保留已验证的静态 v0.8.0 直链，页面永远可下载。底部链到 Releases 历史与仓库。
-7. `#start` 快速开始：左「从源码运行」终端样式代码卡（git clone / cd / pnpm install / pnpm tauri dev + 可用复制按钮），右常用快捷键（6–8 个真实键位 kbd 网格 + 查看完整快捷键链接到教程/文档）。放在 `#download` 后。
-8. `#community` 教程与社区：4 张紧凑指南卡链接 `guides.html#software`、`#markdown`、`#mermaid`、`#build`（新教程页所有内容默认展开可见，锚点直接滚到对应位置），加一行干净的 GitHub Star / Issues / 分享工具入口链接（`share.html`）。删除 Star History SVG 大图与 `#share` 大面板。meta description 精简到 ~80–120 字真实摘要，去掉堆关键词的超长 meta。
+区块顺序严格为：**Hero（含窗口预览） → `#features` 功能 → `#demo` Markdown 语法打字演示 → `#preview` 界面预览 → `#workflow` 开发者工作流 → `#download` 下载 → `#start` 快速开始 → 页脚**。
+- **首页绝对不展示**「Star 趋势与教程中心」区块（原 `#community` 整块删除）、Star History 图、底部 `#share` 区块或 22 平台网格。教程中心仅从顶栏与页脚普通链接进入。
 
-### 8.4 新页 `share.html` 与 `share.js`
+1. **Hero 固定标题（回应「所见即所得 Markdown 编辑器不应该改变页面布局，换一种处理方式」）**
+   - 删除 H1 打字机与清空循环，改为固定两行静态文字（第一行「专注写作的」，第二行独立 block「所见即所得 Markdown」，line-height 固定，H1 预留固定两行高度，CLS≈0，文字永不逐字变化）。渐变只作用于稳定单行 inline-block 或纯色主色，不在跨行 inline 上做 background-clip 导致裁字/色块。
+   - 上方 pill：`v0.8.0`（静态兜底，release fetch 后更新）· MIT · 跨平台。副文案简洁；去掉 5 个外部 shields 图。主按钮按 OS 识别文案与静态 v0.8.0 直链，次按钮 GitHub 源码；下方 4 个 mono 指标。
+   - 下方 `ShowcaseWindow.vue`：视图切换分段按钮（深色/浅色/源码/思维导图），**所有截图统一 1600x1000 像素尺寸与固定 aspect-ratio 容器**，切换视图外框宽高完全不变。可点击放大（`ZoomLightbox.vue`）。
 
-- 同一 head 主题初始化脚本、统一 header/footer、`style.css`。
-- 标题「分享 openTypora」+ 一句用途说明（为自媒体/社区分享准备好的文案，可直接复制修改）；两个小按钮复制官网链接与 GitHub 仓库地址。
-- 面板布局桌面双栏：左栏分组筛选（分段按钮 全部 / 国内 / 海外，替代下拉）+ 紧凑平台按钮网格；右栏 `<textarea>` 文案编辑 + 字数统计 + 「复制文案」主按钮 +「打开分享页」按钮（仅该平台有 url 时显示）+ 状态说明。把现有 `interactive.js` 中 22 条文案原样迁移到 `share.js`，不丢内容，移动端改单列。
+2. **`#features` 功能（6 张卡）**：所见即所得与源码、XMind 导图、Mermaid 与公式代码、批注与长文、右侧插件栏（拖拽排序内联用）、AI 配置与 PTY 终端；独立图标 + 短句说明；下面一排紧凑能力链接标签。删掉 15 张文字墙和重复图标。
 
-### 8.5 插件市场页 `plugins.html` 优化
+3. **`#demo` 炫酷 Markdown 语法打字演示（`SyntaxDemo.vue`）**
+   - IDE 窗口风（主色微光边框、圆点窗口栏、文件名 tab、右上「打字演示 / 自由编辑」分段切换 + 「自动连播」开关，**默认关闭连播**：滚入视口自动炫酷演示当前项一次后停住，用户可手动开启连播）。
+   - 控制栏无原生 select：左侧 `AppSelect`（searchable，22 项带 group 分组与 description 副标题），中间 5 个分组快捷 chip，右侧「重播」「暂停/继续」「复制代码」。
+   - **固定尺寸舞台（零布局变化）**：外框显式固定高度（桌面 430px、手机 360px，不用内容撑高），内部独立滚动。桌面左右双栏；手机单栏配「源码/预览」小分段切换但舞台外框高度恒定。
+     - 左栏：行号 + **token 级语法高亮**（纯函数返回 token 数组用 span 渲染，安全无 XSS）+ 发光块状光标 + 底部进度条与字符计数。
+     - 右栏：打字中同步增量渲染当前源码（throttle ~80ms），预览平滑过渡。
+   - **真实渲染替代假斜体**：基础 Markdown 用自包含纯 TS `site/utils/markdownDemo.ts`（零本地 import，Node 24 node --test 可直接 import 测试）：先 escape HTML，链接只许 http/https/mailto（rel noopener），图片只许 ./assets/ 与 https://（图片预设真显示 `./assets/screenshot-light.jpg`）；支持标题/粗斜删高亮上下标/代码块/列表任务/引用/表格/脚注与目录样式展示。
+     - 公式项动态 `import('katex')`（检查类型，必要时补 @types/katex）真实渲染 KaTeX。
+     - Mermaid 流程图动态 `import('mermaid')`（securityLevel strict）渲染真实 SVG 并支持点「放大查看」（`ZoomLightbox.vue` 支持 SVG 缩放查看）。泳道图先 grep 确认是否软件自定义语法，若原生 mermaid 不支持则用软件真实渲染截图展示，不硬调报错。
+     - XMind 嵌入项展示真实软件导图截图 + 放大按钮，替代假斜体。
+   - 自由编辑模式：同高 textarea + 实时安全预览，可选模板与恢复示例；reduced-motion 直接显示全文。
 
-- 去掉内联 `<style>` 与内联脚本，样式统一进 `style.css` 插件页段落，脚本放 `plugins.js`（defer 加载）。修掉 `.market-stat span` 覆盖图标类选择器的 specificity 冲突。
-- Hero：左侧标题说明 + CTA（浏览插件 / 贡献插件），右侧紧凑代码/终端卡片展示在软件内安装路径与右侧栏特性（替代 3 条重复统计条）。
-- 保留 `fetch('./plugins/registry.json')` 渲染、关键词搜索与分类下拉（自定义样式统一），增加分类计数文本。卡片修复：
-  - header 左 icon 固定 44px，右容器 flex column；第一行标题 + version pill + 官方徽章（flex-wrap 合理 gap，手机端不漂移到中间错位），第二行 `category · author`；权限区、安装说明、标签有清晰分隔与上下间距，卡片底部对齐。
-- 新增 `#extensions`「IDEA 插件与浏览器扩展」双卡区：
-  - 每张卡说明用途与安装方式（IDEA：Settings → Plugins → Install Plugin from Disk / 设置可执行文件路径或 `OPENTYPORA_PATH`；浏览器：解压 zip → chrome://extensions 开发者模式加载，支持 Ctrl+Shift+Y；浏览器扩展无本地文件/终端能力提示）。
-  - 按钮默认链接到仓库 `idea-plugin`、`browser-extension` 目录的 README（构建/安装说明，立即可用）；`plugins.js` 复用 latest release 查询，**仅当已发布 release 的 assets 中真实存在对应 zip 时**才额外显示「下载扩展包」直链（草稿 0.9.0 资产不会生成死链）。
-- 「安装方式」与「贡献插件」区块卡片化，Manifest 代码块等宽可滚动、复制按钮可用；贡献指南链接 `plugins/CONTRIBUTING.md`（GitHub blob 链接）。
+4. **`#preview` 界面预览（`GalleryViewer.vue`）**：固定比例大图 + 4 个缩略选项（浅色/深色/源码/导图），方向键可切换、点击全屏放大查看。默认浅色与 Hero 深色错开。
+5. **`#workflow` 开发者工作流**：双栏卡片介绍 AI Profile 会话注入/连接测试/安全写入与 PTY 终端多标签交互能力，链接 `guides.html#ai-terminal`。
+6. **`#download` 下载（`DownloadSection.vue` + `site/utils/release.ts`）**
+   - 静态初始写入已验证 v0.8.0 资产直链：Windows setup.exe 与 msi；Linux deb/AppImage/rpm；macOS `openTypora_0.8.0_universal.dmg`（已验证存在，不写「完成后提供」），链接到 `releases/download/v0.8.0/<name>`。OS 自动识别高亮对应卡并同步 Hero 主按钮。
+   - onMounted 请求 GitHub `releases/latest`（6s 超时）：成功更新版本与匹配资产直链（缺资产回退 Release 页）；失败/限流保留静态 v0.8.0 直链。未签名提示简洁说明。
+7. **`#start` 快速开始（`QuickStart.vue`）**：左 4 行 clone/pnpm 命令卡带复制，右快捷键 kbd 网格。
 
-### 8.6 教程中心页 `guides.html` 优化
+### 8.4 插件市场 `PluginsPage.vue`
 
-- 去掉内联 `<style>` 与内联脚本（逻辑移 `guides.js`），补 GitHub 导航图标，统一 header/footer。
-- 修正 Hero 复用两列 `.hero` 导致的半宽空白、渐变 `.grad` 换行出现蓝色色块且裁掉「一」字的问题：采用文档站紧凑页头（左对齐，主标题纯色或只给不换行 `inline-block` 短词加渐变/主色）。
-- 桌面 >=1024px 文档布局：左侧 sticky 目录侧栏（4 章分组 + 小节锚点链接，带 scrollspy 高亮当前小节）+ 右侧主内容（宽 max 820px，行高舒适）。**所有章节同时渲染在页面中**（不再用 tab 隐藏其余 3 章，浏览器 Ctrl+F 可搜全部、锚点直达、利于 SEO）。
-- 兼容旧链接：页面加载与 hashchange 时识别 `#software`、`#markdown`、`#mermaid`、`#build` 以及旧格式 `#/markdown`（映射到对应章节 id 平滑滚动，不强制重写用户 URL）。首页 4 张指南卡继续链 `guides.html#software` 等即可直接命中。
-- 移动端：<1024px 左侧目录收成一个吸顶横向可滚动分类/小节快捷栏（或 select 跳转），正文单列；表格用 `.table-scroll`（`overflow-x:auto`）包裹防止撑破 390px 视口；代码块横向滚动 + 右上角复制按钮（JS 自动注入）。
+- Hero：左标题 + CTA，右终端风三步卡「市场安装启用 → 右侧栏出现 → 拖动排序内联使用」。去掉冲突的原内联样式。
+- 工具栏：自定义搜索框 + **Vue `AppSelect` 分类下拉**（带数量 badge）+ 计数。
+- 卡片修复移动端标题/官方徽章/分类错位：图标固定 44px，右列标题+badges 合理 flex-wrap，meta 独立一行；权限与说明排版整齐。
+- `#extensions`「IDEA 插件与浏览器扩展」双卡：安装说明与边界；默认按钮指向已验证存在的 `https://github.com/dby321/openTypora/blob/main/idea-plugin/README.md` 和 `.../browser-extension/README.md`；仅当已发布 latest release 真实包含对应 zip 时才显示「下载 ZIP」直链。
+- 安装三步与贡献 PR/Manifest 卡片，Manifest JSON 代码块带复制按钮。
 
-### 8.7 前端 JS 文件拆分（纯原生无构建）
+### 8.5 教程中心 `GuidesPage.vue`
 
-- `app.js`（四页共用）：读取 `data-theme` 初始已设置后的 toggle/localStorage 持久化、移动端菜单开关（Esc/外点/链接点击关闭，aria-expanded 同步）、轻量 reveal IntersectionObserver（立即对已在视口的元素加 visible）、通用 `[data-copy-target]` 复制按钮反馈。
-- `home.js`（仅 index.html）：安全 Markdown demo 渲染器、预设切换、截图视图切换、`loadLatestRelease()` 与 OS 检测更新下载链接与 Hero 主 CTA。
-- `plugins.js`（仅 plugins.html）：registry fetch/搜索/分类、extensions 直链检测（复用 release fetch 可放 `release.js` 小模块供 home/plugins 共用，避免重复代码；决定提取 `release.js` 暴露 `window.OpenTyporaRelease` 给 home.js 和 plugins.js 使用）。
-- `guides.js`（仅 guides.html）：侧栏 scrollspy、hashchange/初始 hash 兼容、pre 代码块复制按钮注入与表格包裹。
-- `share.js`（仅 share.html）：22 平台分组、选择、文案编辑字数、复制与跳转。
-- 删除 `docs/interactive.js`（其有效功能已拆入 home.js/share.js，无残留引用，先 grep 确认后删除文件），不在首页保留无用脚本请求。
+- 紧凑单栏页头（不套双列 Hero，杜绝半宽空白与渐变裁字）。
+- 结构化数据 `site/data/guides.ts` 驱动渲染（CodeBlock 带语言标签+复制、table-scroll 防横向溢出、callout），**所有章节同时渲染不隐藏 pane**。
+- 章节与子锚点：`#software`（子节 `#install` 修正扩展下载文案指向 `plugins.html#extensions`、`#writing`、`#themes`、`#mindmap` 修正 MarkDown 拼写、`#plugins-guide` 右侧插件栏拖拽、`#sync`、`#ai-terminal` 新 AI 与 PTY 终端完整指南）、`#markdown`（链接 `index.html#demo` 更新演示描述）、`#mermaid`（补放大查看说明）、`#build`（10 步路线与工程命令）。详细参考同时写进仓库 `wiki/`。
+- 桌面 >=1024px 左侧 sticky 目录 scrollspy + 右正文；<1024px 吸顶栏内放 **`AppSelect` 自定义章节跳转下拉**。兼容 `#markdown` 与旧 `#/markdown` hash 滚动定位。
 
-### 8.8 新界面截图更新
+### 8.6 新界面截图更新
 
-- 用已验证可行的方式：启动 Vite 开发服务器（桌面浏览器模式 `isTauri()` 为 false 时编辑器与导图/Mermaid 均可用；需等待冷启动依赖优化完成、`.ProseMirror` 与 `editorRef` 就绪）。
-- 在页面内通过应用真实模块（取 performance resource 中真实 URL，避免 ?t= 双实例）向编辑器载入丰富的示例 Markdown（标题、引用、任务列表、表格、代码块、KaTeX 公式、Mermaid 图），切换软件自身主题（`useTheme` 或设置 localStorage `opentypora-settings` 后 reload）分别截取：
-  - 更新 `docs/assets/screenshot-dark.jpg`：深色模式 + 富文本文档 + 大纲侧栏（1600x1000 或 2560x1600 清晰 JPEG quality 88）。
-  - 更新 `docs/assets/screenshot-light.jpg`：浅色模式 + 同一富文档。
-  - 更新 `docs/assets/screenshot-source.jpg`：源码模式（真实源码视图行号与文本）。
-  - 新增 `docs/assets/screenshot-mindmap.jpg`：通过应用真实 `markdownToMindMap` / 工具栏导图入口打开当前文档生成的思维导图视图（含节点画布与工具栏，不用假画 SVG 冒充）。若导图模态需要 Tauri 专属命令导致在纯浏览器无法打开，则在设计允许范围内尝试通过 UI 按钮真实触发；若确实因桌面文件 API 限制无法运行，诚实记录并改截软件内真实可运行的 Mermaid 图表渲染视图（`renderMermaidDiagram` 客户端 mermaid 包可在浏览器渲染）命名为 `screenshot-mindmap.jpg` 或改用 `screenshot-diagram.jpg` 并同步文案，绝不伪造。
-- 截图完成后检查文件大小、尺寸与 ViewImage 目视效果；HTML 中所有 width/height/og:image 同步正确尺寸。旧图文件名被覆盖更新，README 相对引用自动换新。
+- 用 Vite dev server 浏览器模式（等待冷启动依赖优化完成，从 performance resources 取带 ?t= 的真实模块 URL）载入富文档（标题/引用/任务/表格/代码/公式/Mermaid 流程图），打开大纲，CDP 统一固定 **1600x1000** 视口截取（全部同像素尺寸）：
+  - 覆盖 `screenshot-dark.jpg`（深色富文档）、`screenshot-light.jpg`（浅色同文档）、`screenshot-source.jpg`（源码模式）。
+  - 新增 `screenshot-mindmap.jpg`（通过真实 `convertCurrentMarkdownToMindmap` / `markdownToMindMap` 打开软件导图组件截图；若浏览器受 Tauri API 限制打不开，则截软件内真实 Mermaid 渲染图并诚实调整对应文案，绝不假画冒充）。需要时额外截 `screenshot-mermaid.jpg` 供官网泳道图展示。
+- HTML 宽高属性与 og:image 同步正确尺寸。
 
 ## 9. 测试先行与验收计划
 
@@ -471,24 +499,23 @@ Rust `ai.rs` 改造：
 - 插件右侧栏 E2E：启用 TODO 与日历 -> 右侧活动栏出现对应图标；拖放（或调用 drop handler 模拟 DragEvent dataTransfer）改变顺序 -> `settings.plugins.order` 与 localStorage 同步更新；点图标在右侧打开 TodoPlugin 且编辑器不被模态遮挡；从命令面板打开看小说 -> 在右侧打开；停用当前插件 -> 自动切下一个或收起面板；KeepAlive 下切换回来组件状态保留。
 - AI/终端真实桌面验证（若本机 MSVC/WebView2 支持 `pnpm tauri dev`）：设置 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` 启动 `pnpm tauri dev`，连 CDP 验证 xterm 出现并执行 `echo hello`、PowerShell 中 `cd` 到子目录后后续命令 cwd 确实保持（真 shell 状态）、ANSI 颜色渲染、运行交互命令期间发送 Ctrl+C（0x03）可中断、多终端 tab 独立 cwd 互不干扰；无法在本环境完成 native 窗口联调时明确说明已完成 Rust PTY 集成测试与构建验证，不虚报。
 
-### 9.4 官网验收
+### 9.4 官网与 Mermaid 验收（测 docs/ 生产构建产物）
 
-- 本地 HTTP server + Edge CDP 检查 4 个页面（index/plugins/guides/share）在 1440x1000、1024x768、768x1024、390x844 下：
-  - `document.documentElement.scrollWidth <= innerWidth` 无横向溢出（表格滚动容器内部滚动）。
-  - 控制台无未捕获异常、本地资源请求无 404（registry.json 正常加载）。
-  - 手机菜单可打开并跳转到插件/教程页；四个页面桌面导航链接一致且 active 正确；补回教程页 GitHub 图标。
-  - 主题默认 dark，切换 light 后刷新保持 light，无闪烁脚本顺序错误。
-  - 首页 demo 输入即时更新预览、无定时自动切走，恶意输入不执行；无 `cursor-glow`、无循环打字元素、无 star-history iframe/img、无 22 平台面板在首页。
-  - 下载卡静态 href 为 v0.8.0 真实资产直链（mock GitHub API 成功时更新为新 tag/资产 href；mock 失败/超时时回退直链不空不变 `#`）。
-  - 插件页搜索「小说」只剩看小说卡；分类筛选正常；`#extensions` 两张卡存在且按钮链接有效；手机端卡片徽章/标题不溢出。
-  - 教程页 4 章全部在 DOM 可见（非 display:none 隐藏 pane），访问 `guides.html#markdown` 与 `guides.html#/markdown` 均滚动到 Markdown 章节；scrollspy 生效；代码复制按钮工作。
-  - share.html 22 平台齐全，筛选国内/海外数量正确，选择平台文案进入 textarea 且可编辑复制。
-- 用 ViewImage 逐张目视检查暗色/浅色桌面与手机截图，确认无重叠、裁切、低对比、大片空洞或图标错位。
-- 检查官网所有原本指向 `https://github.com/dby321/openTypora/wiki` 的链接全部改为可访问目标（仓库 wiki 文件或官网 guides），README 同步。
+- 构建：`pnpm build:site` 通过（含 site vue-tsc）；三 HTML 引用 `./assets/site/...`；icon、截图、registry.json、.nojekyll 未被清空；桌面 `pnpm build` 独立通过。
+- 响应式：1440/1024/768/390 宽度测 3 页无横向溢出、无未捕获异常、本地 js/css/img/json 无 404。
+- 固定布局：H1 连续 5 秒文本与 bounding box 不变；切换最短与最长语法时 demo 舞台外框高度与页面 scrollHeight 不变。
+- 删减断言：首页无「Star 趋势」、star-history 图、`#community`、底部 `#share` 面板、鼠标光晕，无 share.html 链接。
+- Vue 下拉：全站 select 数量为 0；AppSelect 键盘 ArrowDown/Enter/Esc、搜索过滤、外点关闭正常，Teleport 不被 overflow:hidden 裁切。
+- 悬浮分享：三页右下角 fixed 按钮存在，面板 rect 完全在视口内（含 390px），国内/海外与 22 平台数量正确，Esc/外点关闭。
+- 打字演示：逐字时高亮 span 与进度条增加、右侧预览同步、默认不自动循环；公式渲染出 .katex；Mermaid 出真实 svg 且可放大；恶意 onerror 输入不执行 XSS；reduced-motion 直接全文。
+- 下载：静态为 v0.8.0 真实资产直链（含 macOS dmg）；mock latest 成功更新、失败保留静态兜底。
+- 插件与教程：插件搜索/AppSelect 分类正常、extensions 无草稿死链；教程所有章节同时可见（非 display:none），`#markdown`、`#/markdown`、`#ai-terminal` 均正确定位，移动 AppSelect 可跳转，表格不撑破页面。
+- 主题与导航：默认 dark、切换刷新保持；三页导航一致 active 正确，手机菜单可达插件/教程，三页都有 GitHub 图标；README 与官网无 `github.com/dby321/openTypora/wiki` 失效链接。
+- 桌面 Mermaid：编辑弹窗桌面下 .mermaid-edit-body 为 grid 且两列同排；全屏放大后 SVG 随放大增大、Ctrl+滚轮不改应用 zoom、Esc 只关全屏不关底层弹窗；svgSize 单测通过。
 
 ## 10. 执行顺序建议（交给 writing-plans 细化）
 
-1. 安装前端 xterm 依赖与 Rust portable-pty/toml_edit 依赖，确认 lock 与构建通过。
+1. 安装前端 xterm 依赖（按需补 @types/katex）与 Rust portable-pty/toml_edit 依赖，确认 lock 与构建通过；先检查 swimlane 是软件自定义语法还是原生 mermaid 语法，据此决定官网泳道图演示用真实渲染还是真实软件截图。
 2. 先写纯函数与 Rust 失败测试 + 编辑器竞态复现脚本（红），再依次做：
    a. 编辑器卡顿与保存/文件打开/dirty/原子写修复 -> 跑绿基准与回归脚本。
    b. Rust PTY 模块 + 前端 xterm 底部终端面板 + 全局快捷键隔离 -> Rust PTY 测试与（可行时）WebView2 联调。
@@ -497,4 +524,4 @@ Rust `ai.rs` 改造：
    e. 用更新后的桌面应用浏览器模式重新截取官网与 README 共用的新界面截图。
 3. 扩充仓库 `wiki/`、精简 README、修正文档链接；重做官网 4 页 HTML/CSS/JS。
 4. 跑完整测试矩阵（`pnpm build`、`cargo test`、`node --test`、插件注册表校验、浏览器响应式/交互/性能脚本）并逐张检查截图。
-5. 不主动 git commit 产品代码或 push（除非用户另行要求）；设计文档按 brainstorming 流程单独 path 提交一次。
+5. 网站源码在 `site/` 与构建配置，产物在 docs/，不改桌面根 vite.config.ts；执行完成后不主动 commit 业务代码或 push（除非用户另行要求；设计文档按 brainstorming 流程单独 path 提交）。
