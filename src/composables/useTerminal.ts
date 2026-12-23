@@ -280,9 +280,14 @@ export async function createTerminalSession(options: CreateTerminalOptions = {})
   const cleanupDirs: string[] = []
 
   if (profile && profile.type === 'codex') {
-    const homeDir = await invoke<string>('prepare_codex_session_home', { input: toAiConfigInput(profile) })
-    env.CODEX_HOME = homeDir
-    cleanupDirs.push(homeDir)
+    try {
+      const homeDir = await invoke<string>('prepare_codex_session_home', { input: toAiConfigInput(profile) })
+      env.CODEX_HOME = homeDir
+      cleanupDirs.push(homeDir)
+    } catch (err) {
+      showToast('准备 Codex 会话环境失败：' + String(err), 'error', 4200)
+      return null
+    }
   }
 
   const preferredCwd = (options.cwd ?? resolveDefaultCwd()).trim()
@@ -290,14 +295,16 @@ export async function createTerminalSession(options: CreateTerminalOptions = {})
   const cols = 100
   const rows = 28
 
-  const createArgs = (useCwd: string | null) => ({
+  // Only the final attempt registers cleanupDirs with the backend: backend cleans them on failure,
+  // and a failed first cwd attempt is immediately retried with cwd=null.
+  const createArgs = (useCwd: string | null, registerCleanup: boolean) => ({
     id,
     cols,
     rows,
     cwd: useCwd || null,
     shell,
     env: Object.keys(env).length > 0 ? env : null,
-    cleanupDirs: cleanupDirs.length > 0 ? cleanupDirs : null,
+    cleanupDirs: registerCleanup && cleanupDirs.length > 0 ? cleanupDirs : null,
   })
 
   const handle = buildXterm(id)
@@ -305,10 +312,14 @@ export async function createTerminalSession(options: CreateTerminalOptions = {})
 
   try {
     try {
-      await invoke('terminal_create', createArgs(preferredCwd || null))
+      if (preferredCwd) {
+        await invoke('terminal_create', createArgs(preferredCwd, false))
+      } else {
+        await invoke('terminal_create', createArgs(null, true))
+      }
     } catch (firstErr) {
       if (preferredCwd) {
-        await invoke('terminal_create', createArgs(null))
+        await invoke('terminal_create', createArgs(null, true))
       } else {
         throw firstErr
       }
@@ -410,10 +421,14 @@ export async function sendCommandToSession(id: string, command: string): Promise
   await writeToSession(id, command.replace(/[\r\n]+$/, '') + '\r')
 }
 
+const killingIds = new Set<string>()
+
 export async function killTerminalSession(id: string): Promise<void> {
+  if (killingIds.has(id)) return
   const index = sessions.value.findIndex((s) => s.id === id)
   if (index < 0) return
-  if (isTauri()) await invoke('terminal_kill', { id }).catch(() => {})
+  killingIds.add(id)
+  // Update local state synchronously by id so double-clicks or concurrent kills cannot remove the wrong tab.
   disposeHandle(id)
   sessions.value.splice(index, 1)
   if (activeSessionId.value === id) {
@@ -421,6 +436,13 @@ export async function killTerminalSession(id: string): Promise<void> {
     activeSessionId.value = next?.id ?? null
   }
   if (sessions.value.length === 0) terminalOpen.value = false
+  try {
+    if (isTauri()) await invoke('terminal_kill', { id })
+  } catch {
+    // Session may have already exited.
+  } finally {
+    killingIds.delete(id)
+  }
 }
 
 function disposeHandle(id: string) {

@@ -124,6 +124,14 @@ pub fn run() {
             terminal::terminal_resize,
             terminal::terminal_kill,
         ])
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                window
+                    .app_handle()
+                    .state::<terminal::TerminalManager>()
+                    .kill_window_sessions(window.label());
+            }
+        })
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
 

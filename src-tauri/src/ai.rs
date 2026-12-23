@@ -8,7 +8,27 @@ use std::time::{Duration, Instant};
 use toml_edit::{value, DocumentMut, Item, Table};
 use url::Url;
 
-use crate::fs_util::write_atomic;
+use crate::fs_util::{write_atomic, write_atomic_with_mode};
+
+fn write_secret_atomic(path: &Path, content: &str) -> Result<(), String> {
+    write_atomic_with_mode(path, content.as_bytes(), Some(0o600))?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn set_private_dir_permissions(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700));
+}
+
+#[cfg(not(unix))]
+fn set_private_dir_permissions(_path: &Path) {}
 
 static SESSION_HOME_SEQ: AtomicU64 = AtomicU64::new(0);
 const CORE_CLAUDE_KEYS: [&str; 3] = [
@@ -327,7 +347,7 @@ fn apply_codex_config(home: &Path, input: &AiConfigInput) -> Result<String, Stri
     write_atomic(&config_path, new_config.as_bytes())?;
     if let Some(auth_text) = new_auth {
         backup_file_checked(&auth_path)?;
-        write_atomic(&auth_path, auth_text.as_bytes())?;
+        write_secret_atomic(&auth_path, &auth_text)?;
     }
     Ok(format!(
         "已合并更新 Codex 配置（保留其他设置）：{}",
@@ -368,6 +388,7 @@ fn prepare_codex_session_home_in(
     let seq = SESSION_HOME_SEQ.fetch_add(1, Ordering::Relaxed);
     let dir = temp_root.join(format!("opentypora-codex-{}-{seq}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建临时 CODEX_HOME 失败：{e}"))?;
+    set_private_dir_permissions(&dir);
 
     let result = (|| -> Result<(), String> {
         let global_config = home.join(".codex").join("config.toml");
@@ -384,10 +405,16 @@ fn prepare_codex_session_home_in(
             let existing = std::fs::read_to_string(&global_auth).ok();
             let auth = merge_auth_json(existing.as_deref(), &input.api_key)
                 .or_else(|_| merge_auth_json(None, &input.api_key))?;
-            write_atomic(&dir.join("auth.json"), auth.as_bytes())?;
+            write_secret_atomic(&dir.join("auth.json"), &auth)?;
         } else if global_auth.is_file() {
-            std::fs::copy(&global_auth, dir.join("auth.json"))
+            let dst_auth = dir.join("auth.json");
+            std::fs::copy(&global_auth, &dst_auth)
                 .map_err(|e| format!("复制会话 auth.json 失败：{e}"))?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&dst_auth, std::fs::Permissions::from_mode(0o600));
+            }
         }
         Ok(())
     })();
@@ -420,13 +447,37 @@ pub fn cleanup_stale_session_dirs(temp_root: &Path) {
         if !is_safe_session_temp_dir(&path) {
             continue;
         }
-        let fresh = entry
-            .metadata()
-            .and_then(|m| m.modified())
-            .ok()
+        // Never sweep a directory belonging to a currently running creator process (Linux /proc check).
+        let creator_pid_alive = entry
+            .file_name()
+            .to_str()
+            .and_then(|n| n.strip_prefix("opentypora-codex-"))
+            .and_then(|rest| rest.split('-').next())
+            .and_then(|pid| pid.parse::<u32>().ok())
+            .is_some_and(|pid| {
+                let proc_dir = Path::new("/proc");
+                proc_dir.is_dir() && proc_dir.join(pid.to_string()).exists()
+            });
+        if creator_pid_alive {
+            continue;
+        }
+
+        // Stale only after 7 days without any activity in root or immediate children (Codex writes session logs in subdirs).
+        const STALE_SECS: u64 = 7 * 24 * 3600;
+        let mut last_activity = entry.metadata().and_then(|m| m.modified()).ok();
+        if let Ok(children) = std::fs::read_dir(&path) {
+            for child in children.flatten() {
+                if let Ok(modified) = child.metadata().and_then(|m| m.modified()) {
+                    if last_activity.map_or(true, |prev| modified > prev) {
+                        last_activity = Some(modified);
+                    }
+                }
+            }
+        }
+        let is_stale = last_activity
             .and_then(|t| t.elapsed().ok())
-            .is_some_and(|age| age.as_secs() < 24 * 3600);
-        if !fresh {
+            .is_some_and(|age| age.as_secs() >= STALE_SECS);
+        if is_stale {
             let _ = std::fs::remove_dir_all(&path);
         }
     }

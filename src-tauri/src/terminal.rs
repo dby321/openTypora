@@ -13,6 +13,7 @@ type SharedWriter = Arc<Mutex<Option<Box<dyn Write + Send>>>>;
 type SharedMaster = Arc<Mutex<Option<Box<dyn MasterPty + Send>>>>;
 
 struct PtySession {
+    window_label: String,
     writer: SharedWriter,
     master: SharedMaster,
     killer: Arc<Mutex<Box<dyn ChildKiller + Send + Sync>>>,
@@ -103,6 +104,19 @@ fn close_master(master: &SharedMaster) {
     }
 }
 
+/// Kill child first so blocked PTY writes unblock, then non-blockingly drop handles.
+fn terminate_session(session: &PtySession) {
+    if let Ok(mut killer) = session.killer.lock() {
+        let _ = killer.kill();
+    }
+    if let Ok(mut guard) = session.writer.try_lock() {
+        *guard = None;
+    }
+    if let Ok(mut guard) = session.master.try_lock() {
+        *guard = None;
+    }
+}
+
 fn cleanup_dirs(dirs: &[PathBuf]) {
     for dir in dirs {
         crate::ai::cleanup_session_dir(dir);
@@ -124,6 +138,7 @@ impl TerminalManager {
         shell: Option<String>,
         env: Option<HashMap<String, String>>,
         cleanup_dirs_input: Vec<PathBuf>,
+        window_label: String,
         on_data: F,
         on_exit: G,
     ) -> Result<(), String>
@@ -146,10 +161,14 @@ impl TerminalManager {
             }
         }
 
-        let mut cmd = build_shell_command(shell.as_deref())?;
+        let mut cmd = build_shell_command(shell.as_deref()).map_err(|e| {
+            cleanup_dirs(&cleanup_dirs_input);
+            e
+        })?;
         if let Some(dir) = cwd.filter(|s| !s.trim().is_empty()) {
             let p = Path::new(&dir);
             if !p.is_dir() {
+                cleanup_dirs(&cleanup_dirs_input);
                 return Err(format!("工作目录不存在：{dir}"));
             }
             cmd.cwd(p);
@@ -176,18 +195,24 @@ impl TerminalManager {
                 pixel_width: 0,
                 pixel_height: 0,
             })
-            .map_err(|e| format!("创建伪终端失败：{e}"))?;
+            .map_err(|e| {
+                cleanup_dirs(&cleanup_dirs_input);
+                format!("创建伪终端失败：{e}")
+            })?;
 
         let portable_pty::PtyPair { slave, master } = pair;
-        let mut reader = master
-            .try_clone_reader()
-            .map_err(|e| format!("克隆 PTY 读取流失败：{e}"))?;
-        let writer = master
-            .take_writer()
-            .map_err(|e| format!("获取 PTY 写入流失败：{e}"))?;
-        let child = slave
-            .spawn_command(cmd)
-            .map_err(|e| format!("启动 shell 进程失败：{e}"))?;
+        let mut reader = master.try_clone_reader().map_err(|e| {
+            cleanup_dirs(&cleanup_dirs_input);
+            format!("克隆 PTY 读取流失败：{e}")
+        })?;
+        let writer = master.take_writer().map_err(|e| {
+            cleanup_dirs(&cleanup_dirs_input);
+            format!("获取 PTY 写入流失败：{e}")
+        })?;
+        let child = slave.spawn_command(cmd).map_err(|e| {
+            cleanup_dirs(&cleanup_dirs_input);
+            format!("启动 shell 进程失败：{e}")
+        })?;
         drop(slave);
 
         let killer = child.clone_killer();
@@ -201,6 +226,7 @@ impl TerminalManager {
             map.insert(
                 id.clone(),
                 PtySession {
+                    window_label: window_label.clone(),
                     writer: writer_shared.clone(),
                     master: master_shared.clone(),
                     killer: Arc::new(Mutex::new(killer)),
@@ -226,7 +252,7 @@ impl TerminalManager {
                 close_writer(&writer_for_reader);
             })
             .map_err(|e| {
-                self.remove_and_cleanup(&id);
+                let _ = self.kill_session(&id);
                 format!("启动 PTY 读取线程失败：{e}")
             })?;
 
@@ -262,7 +288,7 @@ impl TerminalManager {
                 on_exit(exit_id, exit_code);
             })
             .map_err(|e| {
-                self.remove_and_cleanup(&id);
+                let _ = self.kill_session(&id);
                 format!("启动 PTY 退出侦测线程失败：{e}")
             })?;
 
@@ -311,14 +337,29 @@ impl TerminalManager {
     pub fn kill_session(&self, id: &str) -> Result<(), String> {
         let removed = self.sessions.lock().ok().and_then(|mut m| m.remove(id));
         if let Some(session) = removed {
-            close_writer(&session.writer);
-            if let Ok(mut killer) = session.killer.lock() {
-                let _ = killer.kill();
-            }
-            close_master(&session.master);
+            terminate_session(&session);
             cleanup_dirs(&session.cleanup_dirs);
         }
         Ok(())
+    }
+
+    pub fn kill_window_sessions(&self, window_label: &str) {
+        let owned: Vec<PtySession> = {
+            if let Ok(mut map) = self.sessions.lock() {
+                let keys: Vec<String> = map
+                    .iter()
+                    .filter(|(_, s)| s.window_label == window_label)
+                    .map(|(k, _)| k.clone())
+                    .collect();
+                keys.iter().filter_map(|k| map.remove(k)).collect()
+            } else {
+                Vec::new()
+            }
+        };
+        for session in owned {
+            terminate_session(&session);
+            cleanup_dirs(&session.cleanup_dirs);
+        }
     }
 
     pub fn kill_all(&self) {
@@ -330,11 +371,7 @@ impl TerminalManager {
             }
         };
         for session in all {
-            close_writer(&session.writer);
-            if let Ok(mut killer) = session.killer.lock() {
-                let _ = killer.kill();
-            }
-            close_master(&session.master);
+            terminate_session(&session);
             cleanup_dirs(&session.cleanup_dirs);
         }
     }
@@ -358,9 +395,10 @@ pub async fn terminal_create(
         .into_iter()
         .map(PathBuf::from)
         .collect();
-    let win_for_data = window.clone();
+    let label_for_data = window.label().to_string();
+    let label_for_exit = label_for_data.clone();
+    let app_for_data = app.clone();
     let app_for_exit = app.clone();
-    let win_for_exit = window.clone();
     state.create_with_callbacks(
         id,
         cols,
@@ -369,14 +407,17 @@ pub async fn terminal_create(
         shell,
         env,
         dirs,
+        window.label().to_string(),
         move |sid, data_base64| {
-            let _ = win_for_data.emit(
+            let _ = app_for_data.emit_to(
+                label_for_data.as_str(),
                 "terminal:data",
                 TerminalDataEvent { id: sid, data_base64 },
             );
         },
         move |sid, code| {
-            let _ = win_for_exit.emit(
+            let _ = app_for_exit.emit_to(
+                label_for_exit.as_str(),
                 "terminal:exit",
                 TerminalExitEvent { id: sid.clone(), exit_code: code },
             );
@@ -484,6 +525,7 @@ mod tests {
             None,
             None,
             vec![bad],
+            "test".into(),
             |_, _| {},
             |_, _| {},
         );
@@ -514,6 +556,7 @@ mod tests {
             Some(if cfg!(windows) { "cmd" } else { "bash" }.into()),
             Some(HashMap::from([("OPENTYPORA_TEST_TOKEN".into(), "token-value-xyz".into())])),
             vec![temp_dir.clone()],
+            "test".into(),
             move |_id, b64| {
                 if let Ok(bytes) = STANDARD.decode(b64) {
                     // Minimal terminal cursor-position-report reply for ConPTY DSR queries.
@@ -573,6 +616,7 @@ mod tests {
             Some("cmd".into()),
             None,
             Vec::new(),
+            "test".into(),
             move |_id, b64| {
                 if let Ok(bytes) = STANDARD.decode(b64) {
                     if bytes.windows(4).any(|w| w == b"\x1b[6n") {
@@ -625,6 +669,7 @@ mod tests {
             None,
             None,
             vec![temp_dir.clone()],
+            "test".into(),
             |_, _| {},
             |_, _| {},
         )
@@ -633,5 +678,32 @@ mod tests {
         manager.kill_all();
         assert!(!manager.has_session("pty-killall-1"));
         assert!(!temp_dir.exists());
+    }
+
+    #[test]
+    fn window_destroy_cleanup_kills_only_matching_window_sessions() {
+        let manager = TerminalManager::default();
+        for (id, label) in [("w1-a", "window-1"), ("w1-b", "window-1"), ("w2-a", "window-2")] {
+            manager
+                .create_with_callbacks(
+                    id.into(),
+                    80,
+                    24,
+                    None,
+                    Some(if cfg!(windows) { "cmd" } else { "bash" }.into()),
+                    None,
+                    Vec::new(),
+                    label.into(),
+                    |_, _| {},
+                    |_, _| {},
+                )
+                .unwrap();
+        }
+        manager.kill_window_sessions("window-1");
+        assert!(!manager.has_session("w1-a"));
+        assert!(!manager.has_session("w1-b"));
+        assert!(manager.has_session("w2-a"));
+        manager.kill_all();
+        assert!(!manager.has_session("w2-a"));
     }
 }

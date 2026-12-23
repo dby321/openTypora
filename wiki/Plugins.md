@@ -1,28 +1,50 @@
-# 插件市场与插件开发
+# 插件市场与右侧插件栏
 
-## 应用内插件市场
+## 右侧插件栏工作流
 
-点击工具栏拼图图标或命令面板「打开插件市场」，可搜索、按分类下拉筛选、安装 / 停用 / 打开插件。
+openTypora 的插件采用「右侧工作台」形态：安装启用后固定在软件右侧图标栏，不遮挡正文写作区，随点随用。
 
-官方内置插件：
+### 安装与启用
 
-| 插件 | 功能 |
-| --- | --- |
-| TODO 清单 | 待办增删改、状态筛选、清除已完成、一键插入文档 Markdown 任务列表 |
-| 看小说 | 本地 TXT 章节自动识别、目录切换、字号调节、阅读进度记忆、示例小说 |
-| 日历 | 月视图、按日期添加 / 删除日程、圆点标记、本地持久化 |
+1. 点击工具栏拼图图标或命令面板「打开插件市场」。
+2. 在插件市场弹窗中按关键词搜索、按分类下拉筛选，点击「安装并启用」（已安装插件点击「在右侧打开」）。
+3. 弹窗会自动关闭，插件图标出现在**右侧 44px 宽的图标栏**，右侧面板直接展开对应插件界面。
+
+### 拖拽排序与面板管理
+
+- **拖动调整顺序**：按住右侧图标栏中的插件图标上下拖动，目标位置会显示插入指示线；松开鼠标后新顺序立即生效并持久保存（存于设置 `plugins.order`）。
+- **打开 / 收起面板**：点击图标栏中的某个图标，右侧面板展开该插件；再次点击或点击收起按钮可收起面板，图标栏仍保留。
+- **切换保持状态**：在多个已启用插件间切换时，已挂载的插件组件通过显隐切换保留内部状态（如正在阅读的 TXT 位置、未提交的待办草稿），不会每次切换都重载。
+- **面板顶部 ⋯ 菜单**：支持「上移」「下移」「停用」当前插件。停用后图标从右侧栏移除，已存的本机数据不会删除，重新启用即可恢复显示。
+- **底部市场入口**：右侧图标栏底部的商店图标可随时打开插件市场浏览与安装更多插件。
+
+## 官方内置插件
+
+| 插件 | 分类 | 核心功能 | 所需权限 |
+| --- | --- | --- | --- |
+| TODO 清单 | 效率 | 待办增删、完成勾选、全部 / 未完成 / 已完成筛选、清除已完成、一键将清单插入当前文档为 Markdown 任务列表 | `localStorage` |
+| 看小说 | 阅读 | 读取本地 TXT 并自动识别「第 X 章」章节、章节目录切换、上一章 / 下一章、字号调节、记忆阅读进度、内置示例小说 | `file-read`、`localStorage` |
+| 日历 | 生活 | 月视图日历、上个月 / 下个月 / 回到今天、点击日期添加 / 删除日程备注、有日程日期圆点标记、本地持久化 | `localStorage` |
+
+插件数据仅保存在本机（浏览器 localStorage 或本地文件），不会自动上传。
 
 ## 官网插件市场
 
-https://dby321.github.io/openTypora/plugins.html 从 `docs/plugins/registry.json` 动态渲染，支持搜索与分类下拉筛选。
+https://dby321.github.io/openTypora/plugins.html
 
-## 贡献插件的方式
+官网插件页为 Vue 3 构建的静态页面，直接读取同目录下的 `plugins/registry.json`，支持搜索与自定义 Vue 下拉分类筛选，并展示 IDEA 插件与浏览器扩展入口。
 
-采用 **GitHub Pull Request + JSON Manifest 注册表**：
+## 贡献插件（PR + Manifest 注册表）
 
-1. Fork 仓库，在 `plugins/<plugin-id>/` 添加源码与 README
-2. 参考 `plugins/template/plugin.json` 编写清单，并添加到 `docs/plugins/registry.json`
-3. 运行 `node scripts/validate-plugins.mjs` 校验
-4. 提交 Pull Request，由维护者审核权限与源码后合并
+插件贡献采用 **GitHub Pull Request + JSON Manifest** 审核机制：
 
-详见仓库 `plugins/CONTRIBUTING.md`。
+1. Fork 本仓库，参考 `plugins/template/plugin.json` 编写插件清单（`id`、`name`、`version`、`author`、`category`、`tags`、`icon`、`summary`、`description`、`features`、`permissions` 等字段）。
+2. 在 `plugins/<plugin-id>/` 提交插件说明与相关实现代码，并在 `docs/plugins/registry.json` 的 `plugins` 数组中登记条目。
+3. 本地运行校验脚本，确保注册表与模板合法：
+
+~~~bash
+node scripts/validate-plugins.mjs
+~~~
+
+4. 提交 Pull Request 说明插件用途与权限需求，由维护者审核代码与权限后合并上线。
+5. 更详细的字段约束见仓库 `plugins/CONTRIBUTING.md`。
