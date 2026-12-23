@@ -128,7 +128,10 @@ function onKeydown(event: KeyboardEvent) {
   // Inside the PTY terminal or non-editor form fields, leave Ctrl/Cmd shortcuts to that control.
   const target = event.target as HTMLElement | null
   if (target && (event.ctrlKey || event.metaKey)) {
-    if (target.closest('.xterm')) return
+    if (target.closest('.xterm')) {
+      if (event.key.toLowerCase() === 'w') event.preventDefault()
+      return
+    }
     if (!target.closest('.ProseMirror') && target.closest('input, textarea, select, [contenteditable="true"]')) return
   }
   if (!(event.ctrlKey || event.metaKey)) return

@@ -120,6 +120,7 @@ pub fn run() {
             ai::detect_ai_clis,
             terminal::terminal_create,
             terminal::terminal_write,
+            terminal::terminal_interrupt,
             terminal::terminal_resize,
             terminal::terminal_kill,
         ])

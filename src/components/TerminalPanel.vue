@@ -193,6 +193,7 @@ function onResizeUp() {
         :key="s.id"
         :ref="(el) => bindSessionHost(s.id, el)"
         class="term-host"
+        :data-session-id="s.id"
       ></div>
       <div v-if="sessions.length === 0" class="term-empty-state">
         <p>暂无终端会话，点击下方按钮启动交互式 Shell。</p>

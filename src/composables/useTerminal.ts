@@ -183,6 +183,17 @@ function buildXterm(id: string): XtermHandle {
       toggleTerminal()
       return false
     }
+    if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'c') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (term.hasSelection()) {
+        void navigator.clipboard?.writeText(term.getSelection())
+        term.clearSelection()
+      } else {
+        void interruptSession(id)
+      }
+      return false
+    }
     if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'c') {
       if (term.hasSelection()) {
         const sel = term.getSelection()
@@ -377,6 +388,11 @@ export function focusTerminalSession(id: string | null): void {
   if (!id) return
   const handle = handles.get(id)
   if (handle && handle.opened) handle.term.focus()
+}
+
+export async function interruptSession(id: string): Promise<void> {
+  if (!isTauri()) return
+  await invoke('terminal_interrupt', { id }).catch(() => {})
 }
 
 export async function writeToSession(id: string, text: string): Promise<void> {

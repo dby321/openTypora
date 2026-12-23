@@ -110,6 +110,7 @@ fn cleanup_dirs(dirs: &[PathBuf]) {
 }
 
 impl TerminalManager {
+    #[cfg(test)]
     pub fn has_session(&self, id: &str) -> bool {
         self.sessions.lock().map(|m| m.contains_key(id)).unwrap_or(false)
     }
@@ -268,6 +269,7 @@ impl TerminalManager {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn write_bytes(&self, id: &str, bytes: &[u8]) -> Result<(), String> {
         let writer = {
             let map = self.sessions.lock().map_err(|e| format!("会话锁异常：{e}"))?;
@@ -419,6 +421,36 @@ pub fn terminal_resize(
     state.resize_session(&id, cols, rows)
 }
 
+fn interrupt_sequence() -> &'static [u8] {
+    if cfg!(windows) {
+        // ConPTY is opened with PSEUDOCONSOLE_WIN32_INPUT_MODE by portable-pty 0.9;
+        // send a Win32-input-mode CSI key record for Ctrl+C (Vk=67, Sc=46, Uc=3, Kd=1, Cs=LEFT_CTRL_PRESSED=8).
+        b"\x1b[67;46;3;1;8;1_\x1b[67;46;3;0;8;1_"
+    } else {
+        b"\x03"
+    }
+}
+
+#[tauri::command]
+pub async fn terminal_interrupt(
+    state: State<'_, TerminalManager>,
+    id: String,
+) -> Result<(), String> {
+    let writer = {
+        let map = state.sessions.lock().map_err(|e| format!("会话锁异常：{e}"))?;
+        map.get(&id).map(|s| s.writer.clone())
+    }
+    .ok_or_else(|| "终端会话不存在或已退出".to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut guard = writer.lock().map_err(|e| format!("写入锁异常：{e}"))?;
+        let w = guard.as_mut().ok_or_else(|| "终端会话已退出".to_string())?;
+        w.write_all(interrupt_sequence()).map_err(|e| format!("发送中断信号失败：{e}"))?;
+        w.flush().map_err(|e| format!("刷新终端输入失败：{e}"))
+    })
+    .await
+    .map_err(|e| format!("中断任务失败：{e}"))?
+}
+
 #[tauri::command]
 pub fn terminal_kill(
     state: State<'_, TerminalManager>,
@@ -521,6 +553,64 @@ mod tests {
         assert!(text.contains("token-value-xyz"), "pty env var missing");
         assert!(!temp_dir.exists(), "cleanup dir should be removed after session cleanup");
         assert!(!manager.has_session("pty-unit-1"));
+    }
+
+    #[test]
+    fn conpty_interrupt_sequence_stops_running_long_command() {
+        if !cfg!(windows) {
+            return; // Tested on Unix via ordinary \x03 semantics or skipped on non-Windows CI fast path
+        }
+        let manager = Arc::new(TerminalManager::default());
+        let manager_cpr = manager.clone();
+        let chunks: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
+        let chunks_cb = chunks.clone();
+
+        manager.create_with_callbacks(
+            "pty-int-test".into(),
+            120,
+            30,
+            None,
+            Some("cmd".into()),
+            None,
+            Vec::new(),
+            move |_id, b64| {
+                if let Ok(bytes) = STANDARD.decode(b64) {
+                    if bytes.windows(4).any(|w| w == b"\x1b[6n") {
+                        let _ = manager_cpr.write_bytes("pty-int-test", b"\x1b[1;1R");
+                    }
+                    if let Ok(mut buf) = chunks_cb.lock() {
+                        buf.extend_from_slice(&bytes);
+                    }
+                }
+            },
+            |_, _| {},
+        )
+        .unwrap();
+
+        // Give cmd a moment to start and emit initial prompt
+        std::thread::sleep(Duration::from_millis(600));
+        manager.write_bytes("pty-int-test", b"ping -n 60 127.0.0.1\r").unwrap();
+        std::thread::sleep(Duration::from_millis(1500));
+        // Write the exact bytes interrupt_sequence() would emit, via manager writer
+        manager.write_bytes("pty-int-test", interrupt_sequence()).unwrap();
+        std::thread::sleep(Duration::from_millis(800));
+        manager.write_bytes("pty-int-test", b"echo AFTER_CTRL_C_MARKER\r").unwrap();
+
+        let start = std::time::Instant::now();
+        let mut found = false;
+        while start.elapsed() < Duration::from_secs(8) {
+            std::thread::sleep(Duration::from_millis(200));
+            let raw = chunks.lock().map(|b| b.clone()).unwrap_or_default();
+            let text = String::from_utf8_lossy(&raw);
+            if text.matches("AFTER_CTRL_C_MARKER").count() >= 2 {
+                found = true;
+                break;
+            }
+        }
+        let raw = chunks.lock().map(|b| b.clone()).unwrap_or_default();
+        let tail_text: String = String::from_utf8_lossy(&raw).chars().flat_map(|c| c.escape_debug()).collect::<String>().chars().rev().take(900).collect::<String>().chars().rev().collect();
+        manager.kill_session("pty-int-test").ok();
+        assert!(found, "Ctrl+C sequence did not interrupt ping and restore shell prompt. tail output:\n{tail_text}");
     }
 
     #[test]
