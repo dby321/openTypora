@@ -2,7 +2,7 @@
 
 Typora 风格的所见即所得 Markdown 编辑器，内置 XMind 风格思维导图，基于 [Tauri 2](https://v2.tauri.app/) + Vue 3 + TipTap 构建。原生桌面应用，体积小、启动快，支持离线使用。
 
-项目主页：**https://dby321.github.io/openTypora/**
+项目主页：**https://dby321.github.io/openTypora/** ｜ 更新日志：[CHANGELOG.md](CHANGELOG.md)
 
 ## 功能
 

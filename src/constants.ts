@@ -1,5 +1,5 @@
 export const APP_NAME = 'openTypora'
-export const APP_VERSION = '0.5.0'
+export const APP_VERSION = '0.6.0'
 export const PROJECT_URL = 'https://dby321.github.io/openTypora/'
 export const GITHUB_URL = 'https://github.com/dby321/openTypora'
 export const RELEASES_URL = 'https://github.com/dby321/openTypora/releases'
