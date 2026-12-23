@@ -157,6 +157,10 @@ function clearAnnotationTimer() {
   }
 }
 
+function onAnnotationsTransaction({ transaction }: { transaction: { docChanged: boolean } }) {
+  if (transaction.docChanged) scheduleAnnotationsRefresh()
+}
+
 function scheduleAnnotationsRefresh() {
   if (annotationTimer !== null) window.clearTimeout(annotationTimer)
   annotationTimer = window.setTimeout(() => {
@@ -167,7 +171,7 @@ function scheduleAnnotationsRefresh() {
 
 export function destroyAnnotations() {
   clearAnnotationTimer()
-  annotationsBoundEditor?.off('update', scheduleAnnotationsRefresh)
+  annotationsBoundEditor?.off('transaction', onAnnotationsTransaction)
   annotationsBoundEditor = null
   stopAnnotationsWatch?.()
   stopAnnotationsWatch = null
@@ -178,7 +182,7 @@ export function initAnnotations() {
   if (initialized) return
   initialized = true
   annotationsBoundEditor = editorRef.value
-  annotationsBoundEditor?.on('update', scheduleAnnotationsRefresh)
+  annotationsBoundEditor?.on('transaction', onAnnotationsTransaction)
   const store = useEditorStore()
   const stopSource = watch(sourceText, () => {
     if (sourceMode.value) scheduleAnnotationsRefresh()

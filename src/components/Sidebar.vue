@@ -67,6 +67,10 @@ function clearOutlineTimer() {
   }
 }
 
+function onEditorTransaction({ transaction }: { transaction: { docChanged: boolean } }) {
+  if (transaction.docChanged) scheduleOutline()
+}
+
 function scheduleOutline() {
   if (outlineTimer !== null) window.clearTimeout(outlineTimer)
   outlineTimer = window.setTimeout(() => {
@@ -211,12 +215,12 @@ async function createIn(dir: string) {
 onMounted(() => {
   refreshOutline()
   boundEditor = editorRef.value
-  boundEditor?.on('update', scheduleOutline)
+  boundEditor?.on('transaction', onEditorTransaction)
 })
 
 onUnmounted(() => {
   clearOutlineTimer()
-  boundEditor?.off('update', scheduleOutline)
+  boundEditor?.off('transaction', onEditorTransaction)
   boundEditor = null
 })
 
