@@ -1,0 +1,1 @@
+import{C as i}from"./canvas-Ch5BBKmo.js";import{c as n}from"./draw-BAZo4t9c.js";import"./index-WtLHgFBs.js";import"./main-DWEArrHk.js";import"./measurer-Chyrde1a.js";function f(s,o,r){const t=new i(0,0,r.styleCells);return n(t,0,0,o.text),t.ownership?.finish(0,0,[]),t.toString()}export{f as ascii};
