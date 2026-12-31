@@ -86,6 +86,10 @@ const ICONS: Record<string, string> = {
   terminal: '<rect x="2.5" y="3.5" width="19" height="17" rx="2.5"/><path d="m6 8 3 3-3 3M12 15h6"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 4l4 4M14 6l2 2"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+  'arrow-left': '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  bookmark: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>',
+  check: '<path d="m5 12 4.5 4.5L19 7"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
 }
 
 withDefaults(

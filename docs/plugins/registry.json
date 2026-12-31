@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23",
+  "updatedAt": "2026-12-31",
   "contribution": {
     "method": "github-pull-request",
     "registryPath": "docs/plugins/registry.json",
@@ -11,7 +11,7 @@
     {
       "id": "todo",
       "name": "TODO 清单",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "author": "openTypora 官方",
       "category": "效率",
       "tags": [
@@ -19,59 +19,72 @@
         "待办",
         "任务",
         "清单",
-        "效率"
+        "效率",
+        "优先级",
+        "截止日期",
+        "撤销"
       ],
       "icon": "checklist",
-      "summary": "记录待办事项、标记完成状态，并一键将清单插入当前文档。",
-      "description": "适合写作前的任务整理与日常待办。支持筛选全部 / 未完成 / 已完成，清除已完成事项，也可以把清单生成为 Markdown 任务列表插入当前文档。数据仅保存在本机 localStorage。",
+      "summary": "支持优先级、截止日期、搜索排序与撤销删除的待办清单，可与当前文档互导 Markdown 任务列表。",
+      "description": "面向写作与日常任务的生产级待办面板：添加待办时可设置截止日期与优先级，支持按状态与关键词筛选、智能 / 创建时间 / 截止日期 / 优先级排序、双击行内编辑与备注、逾期与今日高亮、清除已完成及 6 秒内撤销删除。支持从当前文档导入 Markdown 任务列表（忽略代码块并自动去重），也可把当前筛选结果一键插入文档。数据带版本化校验保存在本机 localStorage，并支持多窗口同步。",
       "features": [
-        "添加、完成与删除待办",
-        "按状态筛选与清除已完成",
-        "一键插入 Markdown 任务列表"
+        "截止日期、优先级与备注，逾期 / 今日高亮",
+        "全部 / 待办 / 已完成筛选，关键词搜索与多种排序",
+        "行内编辑、撤销删除与清除已完成",
+        "从当前文档导入 / 向当前文档插入 Markdown 任务列表"
       ],
       "builtin": true,
       "status": "available",
       "permissions": [
-        "localStorage"
+        "localStorage",
+        "editor"
       ],
       "install": "在软件内打开「插件市场」搜索 TODO 并点击「安装并启用」",
-      "updated": "2026-12-23"
+      "updated": "2026-12-31"
     },
     {
       "id": "novel",
       "name": "看小说",
-      "version": "1.0.0",
+      "version": "2.1.0",
       "author": "openTypora 官方",
       "category": "阅读",
       "tags": [
         "小说",
         "阅读",
         "txt",
-        "阅读器",
-        "章节"
+        "epub",
+        "mobi",
+        "azw3",
+        "pdf",
+        "fb2",
+        "docx",
+        "书架",
+        "书签"
       ],
       "icon": "book-open",
-      "summary": "在 openTypora 内阅读本地 TXT 小说，自动识别章节并记忆阅读进度。",
-      "description": "选择本地 TXT 文件后自动解析“第 X 章”等章节标题，支持章节目录下拉切换、上一章 / 下一章、字号调节与阅读进度记忆。还内置示例小说方便快速体验。",
+      "summary": "多格式、多书架的本地电子书阅读器，支持 TXT / EPUB / MOBI / AZW3 / PDF / FB2 / DOCX / HTML / RTF。",
+      "description": "面向长篇小说的本地电子书阅读器：支持 TXT、EPUB（EPUB2/EPUB3，解析 OPF、导航目录与 NCX）、MOBI / PRC / AZW / AZW3（KF8）、PDF（提取文本层，扫描版需 OCR）、FB2 / FBZ、DOCX、HTML、RTF 与 Markdown。自动识别 UTF-8 / GBK / GB18030 / Big5 / UTF-16 编码，解析书名、作者与章节标题，按需渲染当前章节；支持多书书架、多选 / 拖拽导入、书签、可搜索目录、章内滚动进度恢复、字号 / 字体 / 行距与 5 种阅读主题。正文、进度与书签保存在本机 IndexedDB，并自动迁移旧版 localStorage 数据。",
       "features": [
-        "自动识别 TXT 章节",
-        "章节目录与上下章切换",
-        "字号调节与进度记忆",
-        "示例小说"
+        "TXT / EPUB / MOBI / AZW / AZW3 / PDF / FB2 / FBZ / DOCX / HTML / RTF / Markdown 导入",
+        "EPUB 导航目录 / NCX 与 MOBI / KF8 章节解析，PDF 文本层提取",
+        "UTF-8 / GBK / GB18030 / Big5 / UTF-16 编码自动识别",
+        "多书书架、目录搜索、书签与章内滚动进度恢复",
+        "字号、字体、行距与 5 种阅读主题，IndexedDB 存储与旧数据迁移"
       ],
       "builtin": true,
       "status": "available",
       "permissions": [
         "file-read",
+        "indexedDB",
         "localStorage"
       ],
       "install": "在软件内打开「插件市场」搜索 看小说 并点击「安装并启用」",
-      "updated": "2026-12-23"
+      "updated": "2026-12-31"
     },
     {
       "id": "calendar",
       "name": "日历",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "author": "openTypora 官方",
       "category": "生活",
       "tags": [
@@ -79,16 +92,20 @@
         "日程",
         "计划",
         "事件",
-        "calendar"
+        "calendar",
+        "提醒",
+        "搜索",
+        "键盘"
       ],
       "icon": "calendar",
-      "summary": "月视图日历与按日期记录的日程备注，帮助你规划写作与生活。",
-      "description": "提供月视图日历，支持上个月 / 下个月 / 回到今天，点击日期查看并添加当天日程，日程以圆点标记在日历上。所有日程保存在本机 localStorage。",
+      "summary": "月视图日历与日程管理，支持时间、分类、键盘导航、搜索与即将到来视图。",
+      "description": "生产级日程面板：月视图支持上个月 / 下个月 / 回到今天、今天与选中态、每日前三条日程分类圆点；支持方向键、Home / End、PageUp / PageDown 键盘导航。日程支持时间（全天或具体时刻）、分类颜色、备注、完成标记、行内编辑与 6 秒内撤销删除；另有按日期分组的日程视图，可搜索全部分类与备注，区分「即将到来」与「已过去」并标记逾期。旧版数据自动迁移，支持多窗口同步。",
       "features": [
-        "月视图日历与今天高亮",
-        "按日期添加 / 删除日程",
-        "有日程的日期圆点标记",
-        "本地持久化存储"
+        "月视图 + 日程双视图，今天高亮与分类圆点",
+        "日程时间、分类、备注、完成标记与行内编辑",
+        "全局搜索、即将到来 / 已过去分组与逾期标记",
+        "方向键 / PageUp / PageDown 键盘导航与撤销删除",
+        "旧版数据自动迁移与多窗口同步"
       ],
       "builtin": true,
       "status": "available",
@@ -96,7 +113,7 @@
         "localStorage"
       ],
       "install": "在软件内打开「插件市场」搜索 日历 并点击「安装并启用」",
-      "updated": "2026-12-23"
+      "updated": "2026-12-31"
     }
   ]
 }
